@@ -71,7 +71,7 @@ Built for the PayAssured Full Stack Internship assignment (brief saved in [ASSIG
 
 ### Bonus items done
 - Asset assignment history and subscription renewal history (extra tables).
-- Automated API tests (pytest, 74 tests against a real PostgreSQL database).
+- Automated API tests (pytest, 85 tests against a real PostgreSQL database).
 - Docker + Docker Compose setup.
 - Swagger / OpenAPI documentation (FastAPI generates it: `/docs` and `/redoc`).
 
@@ -96,7 +96,7 @@ Built for the PayAssured Full Stack Internship assignment (brief saved in [ASSIG
 ## Project structure
 
 ```
-payassured-assignment/
+it-asset-subscription-manager/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py              # FastAPI app: CORS, routers, error handlers
@@ -160,6 +160,8 @@ cp .env.example .env        # then set POSTGRES_PASSWORD (and the <your-password
 docker compose up --build
 ```
 
+`cp` works in PowerShell, Git Bash, macOS and Linux; in the old Windows Command Prompt use `copy .env.example .env`.
+
 - Frontend: http://localhost:8080
 - API: http://localhost:8000, Swagger UI: http://localhost:8000/docs
 
@@ -192,6 +194,8 @@ All configuration lives in one `.env` file in the repository root (the backend a
 
 ### 2. Database creation and configuration
 
+> **No `psql` on your machine?** (common on Windows when PostgreSQL runs in Docker) Create the database below, skip the `psql` commands in steps 2 and 3, and after the backend setup (step 4) run `python scripts/init_db.py` from the `backend` folder. It creates the tables and loads the sample data using `DATABASE_URL`.
+
 Create a user and database (any names work, as long as `DATABASE_URL` matches):
 
 ```sql
@@ -222,7 +226,7 @@ psql "postgresql://itam:choose-a-password@127.0.0.1:5432/itam" -f db/schema.sql
 psql "postgresql://itam:choose-a-password@127.0.0.1:5432/itam" -f db/seed.sql
 ```
 
-No `psql`? After the backend setup below, run `python scripts/init_db.py` from the `backend` folder. It runs `schema.sql` and `seed.sql` using `DATABASE_URL`.
+No `psql`? Use `python scripts/init_db.py` after step 4, as noted in step 2.
 
 The seed contains 6 employees, 13 assets and 10 subscriptions, covering:
 
@@ -267,11 +271,12 @@ Open http://localhost:5173. For a production build: `npm run build` (output in `
 
 ```bash
 cd backend
+# activate the virtual environment first (step 4) if this is a new terminal
 # needs TEST_DATABASE_URL in .env; the database is created if it does not exist
 python -m pytest
 ```
 
-74 tests, about 10 seconds. The schema is built once per run from `db/schema.sql`, and before **each** API test the data is reloaded from `db/seed.sql`, so every test starts from the same data and the SQL files are tested too.
+85 tests, about 10 seconds. The schema is built once per run from `db/schema.sql`, and before **each** API test the data is reloaded from `db/seed.sql`, so every test starts from the same data and the SQL files are tested too.
 
 | File | What it covers |
 | --- | --- |
@@ -279,7 +284,7 @@ python -m pytest
 | `test_employees_api.py` | Create, uniqueness (case-insensitive), validation, department filter, update, 404s |
 | `test_assets_api.py` | Defaults, validation, assign/unassign flow and every rule that blocks an assignment, status-change rules, filters, sorting, search |
 | `test_subscriptions_api.py` | Calculated fields, validation on create and update, filters, renew (monthly from 31 Jan, quarterly), renew blocked when not Active, 404/422 |
-| `test_edge_cases_api.py` | Out-of-range ids give 404, PATCH with `null` (clears notes, rejected for required fields), malformed JSON, oversized license counts |
+| `test_edge_cases_api.py` | Out-of-range ids give 404 (and an empty list as a filter), search treats `%` and `_` literally, PATCH with `null` (clears notes, rejected for required fields), malformed JSON, oversized license counts |
 | `test_dashboard_api.py` | Every summary card checked against the seed, cancelled/expired excluded, 30-day boundaries, retired assets excluded, breakdown totals add up |
 
 ---

@@ -9,6 +9,7 @@ from app.errors import conflict, is_valid_id, not_found, reject_nulls, validatio
 from app.models import Asset, AssetAssignment, Employee
 from app.schemas.asset import AssetCreate, AssetUpdate
 from app.services import dates
+from app.services.search import ESCAPE, contains_pattern
 from app.services.employees import get_employee_or_404
 
 WARRANTY_ALERT_DAYS = 30
@@ -104,11 +105,13 @@ def list_assets(db: Session, *, category: AssetCategory | None, status: AssetSta
     if status:
         q = q.where(Asset.asset_status == status.value)
     if assigned_employee_id is not None:
+        if not is_valid_id(assigned_employee_id):
+            return []  # no employee can have that id, so nobody holds an asset under it
         q = q.where(Asset.assigned_employee_id == assigned_employee_id)
     if search:
-        like = f"%{search.strip()}%"
-        q = q.where(or_(Asset.asset_name.ilike(like), Asset.asset_code.ilike(like),
-                        Asset.serial_number.ilike(like)))
+        like = contains_pattern(search)
+        q = q.where(or_(Asset.asset_name.ilike(like, escape=ESCAPE), Asset.asset_code.ilike(like, escape=ESCAPE),
+                        Asset.serial_number.ilike(like, escape=ESCAPE)))
     column = SORTABLE[sort_by]
     q = q.order_by(desc(column) if order == SortOrder.DESC else asc(column), Asset.id)
     today = dates.today_ist()

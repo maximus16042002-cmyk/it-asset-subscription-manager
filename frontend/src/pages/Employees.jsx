@@ -43,7 +43,7 @@ export default function Employees() {
 
       <div className="filters card">
         <input type="search" placeholder="Search name, ID or email" value={filters.search}
-          onChange={setFilter('search')} aria-label="Search employees" />
+          onChange={setFilter('search')} aria-label="Search employees" className="grow" />
         <select value={filters.department} onChange={setFilter('department')} aria-label="Filter by department">
           <option value="">All departments</option>
           {options.data?.departments.map((d) => <option key={d}>{d}</option>)}
@@ -123,7 +123,7 @@ function EmployeeForm({ initial, departments, onSubmit, onCancel, submitLabel })
     const { employee_id, employee_name, email, department, employment_status } = values
     setSaving(true)
     try {
-      await onSubmit({ employee_id, employee_name, email, department, employment_status })
+      await onSubmit({ employee_id, employee_name, email: email.trim(), department, employment_status })
     } catch (err) {
       setErrors(err.fieldErrors || {})
       setFormError(err.message)

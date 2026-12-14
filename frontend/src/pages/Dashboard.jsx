@@ -129,6 +129,7 @@ export default function Dashboard() {
               <BarChart data={d.by_category} margin={{ left: -16, right: 8, top: 16, bottom: 4 }}>
                 <CartesianGrid vertical={false} stroke={C.grid} />
                 <XAxis dataKey="category" stroke={C.axis} fontSize={11} interval={0} tickLine={false}
+                  angle={-35} textAnchor="end" height={56}
                   tickFormatter={(c) => c.replace(' Equipment', '').replace('Mobile ', '')} />
                 <YAxis allowDecimals={false} stroke={C.axis} fontSize={12} />
                 <Tooltip formatter={(v, _n, p) => [`${v} asset(s) · ${formatINR(p.payload.purchase_value)}`, 'Count']}

@@ -6,6 +6,7 @@ from app.enums import EmploymentStatus
 from app.errors import conflict, is_valid_id, not_found, reject_nulls
 from app.models import Asset, Employee
 from app.schemas.employee import EmployeeCreate, EmployeeUpdate
+from app.services.search import ESCAPE, contains_pattern
 
 
 def get_employee_or_404(db: Session, employee_pk: int) -> Employee:
@@ -69,9 +70,9 @@ def list_employees(db: Session, department: str | None, status: EmploymentStatus
     if status:
         q = q.where(Employee.employment_status == status.value)
     if search:
-        like = f"%{search.strip()}%"
-        q = q.where(or_(Employee.employee_name.ilike(like), Employee.employee_id.ilike(like),
-                        Employee.email.ilike(like)))
+        like = contains_pattern(search)
+        q = q.where(or_(Employee.employee_name.ilike(like, escape=ESCAPE), Employee.employee_id.ilike(like, escape=ESCAPE),
+                        Employee.email.ilike(like, escape=ESCAPE)))
     employees = db.scalars(q.order_by(Employee.employee_id)).all()
     counts = _asset_counts(db, [e.id for e in employees])
     return [to_out(e, counts.get(e.id, 0)) for e in employees]

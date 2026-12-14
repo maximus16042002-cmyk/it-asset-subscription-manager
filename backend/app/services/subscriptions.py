@@ -9,6 +9,7 @@ from app.errors import conflict, is_valid_id, not_found, reject_nulls, validatio
 from app.models import Subscription, SubscriptionRenewal
 from app.schemas.subscription import SubscriptionCreate, SubscriptionUpdate
 from app.services import dates, finance
+from app.services.search import ESCAPE, contains_pattern
 
 SORTABLE = {
     "next_renewal_date": Subscription.next_renewal_date,
@@ -79,8 +80,9 @@ def list_subscriptions(db: Session, *, status: SubscriptionStatus | None, billin
     if category:
         q = q.where(Subscription.subscription_category == category.value)
     if search:
-        like = f"%{search.strip()}%"
-        q = q.where(or_(Subscription.subscription_name.ilike(like), Subscription.service_provider.ilike(like)))
+        like = contains_pattern(search)
+        q = q.where(or_(Subscription.subscription_name.ilike(like, escape=ESCAPE),
+                        Subscription.service_provider.ilike(like, escape=ESCAPE)))
     today = dates.today_ist()
     if renewing_within_days is not None:
         q = q.where(Subscription.next_renewal_date.between(today, today + timedelta(days=renewing_within_days)))

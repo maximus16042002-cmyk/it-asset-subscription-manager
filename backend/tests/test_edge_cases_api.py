@@ -51,3 +51,19 @@ def test_malformed_json_is_422(client):
     r = client.post("/employees", content="{bad", headers={"Content-Type": "application/json"})
     assert r.status_code == 422
     assert r.json()["error"]["details"][0] == {"field": "body", "message": "is not valid JSON"}
+
+
+def test_out_of_range_assigned_employee_filter_is_empty_not_500(client):
+    for value in (HUGE, 0, -1):
+        r = client.get("/assets", params={"assigned_employee_id": value})
+        assert r.status_code == 200
+        assert r.json()["items"] == []
+
+
+@pytest.mark.parametrize("path", ["/employees", "/assets", "/subscriptions"])
+@pytest.mark.parametrize("text", ["%", "_", "\\"])
+def test_search_wildcards_are_literal(client, path, text):
+    # No seeded record contains %, _ or a backslash, so a literal search finds nothing.
+    r = client.get(path, params={"search": text})
+    assert r.status_code == 200
+    assert r.json()["items"] == []

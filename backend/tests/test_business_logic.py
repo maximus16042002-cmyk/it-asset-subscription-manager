@@ -84,3 +84,11 @@ def test_unused_license_cost():
     # yearly 24,000 -> 2,000/month, 6 of 15 unused -> 800
     assert finance.unused_license_monthly_cost(Decimal("24000"), "Yearly", 15, 9) == Decimal(800)
     assert finance.unused_license_monthly_cost(Decimal("5000"), "Monthly", 5, 5) == Decimal(0)
+
+
+def test_contains_pattern_escapes_like_wildcards():
+    from app.services.search import contains_pattern
+    assert contains_pattern("  mac ") == "%mac%"
+    assert contains_pattern("50%") == "%50\\%%"
+    assert contains_pattern("a_b") == "%a\\_b%"
+    assert contains_pattern("c:\\x") == "%c:\\\\x%"

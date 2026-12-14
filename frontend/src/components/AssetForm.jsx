@@ -43,7 +43,7 @@ export default function AssetForm({ initial, mode = 'create', options, onSubmit,
     const payload = {
       ...fields,
       purchase_price: Number(values.purchase_price),
-      notes: values.notes.trim() || null,
+      notes: (values.notes ?? '').trim() || null,
     }
     if (mode === 'create') {
       payload.assigned_employee_id = values.assigned_employee_id ? Number(values.assigned_employee_id) : null

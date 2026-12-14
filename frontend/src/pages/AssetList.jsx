@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { qs } from '../api'
 import { useFetch } from '../hooks/useFetch'
@@ -27,9 +27,18 @@ export default function AssetList() {
   }
   const [search, setSearch] = useState(params.get('search') || '')
 
+  // When the URL changes from outside (sidebar link, back button), show its search in the box.
+  // A change this page made itself is skipped, so typing is never overwritten.
+  const urlSearch = params.get('search') || ''
+  const pushed = useRef(urlSearch)
+  useEffect(() => {
+    if (urlSearch !== pushed.current) { pushed.current = urlSearch; setSearch(urlSearch) }
+  }, [urlSearch])
+
   // Wait until the user stops typing for 300 ms before searching.
   useEffect(() => {
-    const t = setTimeout(() => update('search', search), 300)
+    if (search === urlSearch) return undefined
+    const t = setTimeout(() => { pushed.current = search; update('search', search) }, 300)
     return () => clearTimeout(t)
   }, [search]) // eslint-disable-line react-hooks/exhaustive-deps
 

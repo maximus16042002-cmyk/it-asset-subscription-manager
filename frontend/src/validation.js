@@ -14,7 +14,7 @@ export function validateEmployee(v) {
   const e = {}
   required(e, v, [['employee_id', 'Employee ID'], ['employee_name', 'Name'], ['email', 'Email'],
     ['department', 'Department']])
-  if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) e.email = 'Enter a valid email address'
+  if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v.email).trim())) e.email = 'Enter a valid email address'
   return e
 }
 

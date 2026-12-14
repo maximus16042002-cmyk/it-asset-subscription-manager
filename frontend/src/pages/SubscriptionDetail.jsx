@@ -64,6 +64,7 @@ export default function SubscriptionDetail() {
 
   async function saveUsed(e) {
     e.preventDefault()
+    if (String(usedDraft ?? '').trim() === '') return toast.error('Enter the number of used licenses (0 or more)')
     const n = Number(usedDraft)
     if (!Number.isInteger(n) || n < 0) return toast.error('Used licenses must be a whole number, 0 or more')
     if (n > sub.total_licenses) return toast.error(`Used licenses cannot exceed ${sub.total_licenses}`)
