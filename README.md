@@ -170,8 +170,8 @@ The database container runs `db/schema.sql` and `db/seed.sql` automatically the 
 ## Manual installation
 
 ```bash
-git clone https://github.com/maximus16042002-cmyk/<repo-name>.git
-cd <repo-name>
+git clone https://github.com/maximus16042002-cmyk/it-asset-subscription-manager.git
+cd it-asset-subscription-manager
 cp .env.example .env
 ```
 
