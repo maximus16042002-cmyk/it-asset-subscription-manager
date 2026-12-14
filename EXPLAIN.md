@@ -177,7 +177,7 @@ Patterns worth pointing out:
 
 **Why are cancelled subscriptions shown but not counted?** The brief says to exclude them from recurring expenses; they still exist as records. Every subscription has `counts_toward_expenses` so the UI can say so.
 
-**What would you add next?** Login + roles, pagination, delete/archive endpoints, Alembic migrations, a nightly job that marks lapsed subscriptions Expired, CSV export, frontend tests.
+**What would you add next?** Login + roles, pagination, delete/archive endpoints, Alembic migrations, a nightly job that marks lapsed subscriptions Expired, CSV export, React component unit tests.
 
 ---
 
@@ -223,7 +223,8 @@ docker run -d --name itam-pg -e POSTGRES_USER=itam -e POSTGRES_PASSWORD=secret -
 cd backend && python -m venv .venv && .venv\Scripts\activate && pip install -r requirements.txt
 python scripts/init_db.py          # tables + sample data
 uvicorn app.main:app --reload      # http://127.0.0.1:8000/docs
-python -m pytest                   # 85 tests
+python -m pytest                   # 85 backend tests
 # frontend
 cd frontend && npm install && npm run dev   # http://localhost:5173
+npm run test:e2e                            # 11 Playwright E2E + a11y tests (requires running app)
 ```

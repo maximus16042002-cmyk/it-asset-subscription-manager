@@ -13,6 +13,8 @@ venv/
 # node
 node_modules/
 dist/
+playwright-report/
+test-results/
 
 # editors / OS
 .vscode/

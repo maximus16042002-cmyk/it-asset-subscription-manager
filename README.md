@@ -1,5 +1,7 @@
 # Smart IT Asset & Subscription Management System
 
+[![CI](https://github.com/maximus16042002-cmyk/it-asset-subscription-manager/actions/workflows/ci.yml/badge.svg)](https://github.com/maximus16042002-cmyk/it-asset-subscription-manager/actions/workflows/ci.yml)
+
 An internal web app for tracking a company's IT assets (laptops, phones, monitors, network gear), who each asset is assigned to, and the software/cloud subscriptions the company pays for, with a dashboard that shows recurring costs, renewals coming up and warranties about to expire.
 
 Built for the PayAssured Full Stack Internship assignment (brief saved in [ASSIGNMENT.md](ASSIGNMENT.md)).
@@ -71,7 +73,8 @@ Built for the PayAssured Full Stack Internship assignment (brief saved in [ASSIG
 
 ### Bonus items done
 - Asset assignment history and subscription renewal history (extra tables).
-- Automated API tests (pytest, 85 tests against a real PostgreSQL database).
+- Automated API tests (pytest, 85 tests against a real PostgreSQL database) and Playwright end-to-end + axe-core accessibility tests (11 tests across desktop and mobile viewports).
+- GitHub Actions CI running backend pytest, frontend production build, and Dockerized Playwright E2E tests on every push and pull request to `main`.
 - Docker + Docker Compose setup.
 - Swagger / OpenAPI documentation (FastAPI generates it: `/docs` and `/redoc`).
 
@@ -119,6 +122,7 @@ it-asset-subscription-manager/
 │   ├── requirements.txt
 │   └── Dockerfile
 ├── frontend/
+│   ├── e2e/                     # Playwright E2E & axe-core accessibility tests
 │   ├── src/
 │   │   ├── api.js               # fetch wrapper, error handling
 │   │   ├── format.js            # INR / date formatting
@@ -127,10 +131,12 @@ it-asset-subscription-manager/
 │   │   ├── components/          # Layout, forms, toasts, shared UI bits
 │   │   └── pages/               # the 8 required pages (+ 404)
 │   ├── Dockerfile, nginx.conf
+│   ├── playwright.config.js
 │   └── package.json
 ├── db/
 │   ├── schema.sql               # tables, constraints, indexes, triggers
 │   └── seed.sql                 # sample data (dates relative to today in IST)
+├── .github/workflows/ci.yml     # GitHub Actions CI (backend, frontend, e2e)
 ├── screenshots/
 ├── docker-compose.yml
 ├── .env.example
@@ -269,6 +275,8 @@ Open http://localhost:5173. For a production build: `npm run build` (output in `
 
 ## Running the tests
 
+### Backend API & unit tests (`pytest`)
+
 ```bash
 cd backend
 # activate the virtual environment first (step 4) if this is a new terminal
@@ -286,6 +294,29 @@ python -m pytest
 | `test_subscriptions_api.py` | Calculated fields, validation on create and update, filters, renew (monthly from 31 Jan, quarterly), renew blocked when not Active, 404/422 |
 | `test_edge_cases_api.py` | Out-of-range ids give 404 (and an empty list as a filter), search treats `%` and `_` literally, PATCH with `null` (clears notes, rejected for required fields), malformed JSON, oversized license counts |
 | `test_dashboard_api.py` | Every summary card checked against the seed, cancelled/expired excluded, 30-day boundaries, retired assets excluded, breakdown totals add up |
+
+### Frontend end-to-end & accessibility tests (`Playwright`)
+
+Start the full stack from the repository root, then run the Playwright suite (first-time setup requires installing the Chromium browser binary):
+
+```bash
+docker compose up -d --build
+cd frontend
+npx playwright install chromium   # first time only
+npm run test:e2e
+```
+
+11 tests (Chromium desktop + 375×812 phone viewport), creating unique records so the suite is re-runnable against a live database:
+
+| File | What it covers |
+| --- | --- |
+| `e2e/app.spec.js` | Dashboard metrics vs API, employee create & duplicates, asset register/assign/unassign/history, inactive employee exclusion, low-utilization highlighting, subscription renewal, edit persistence across reload, filters/sorting/literal `%` search/sidebar reset, client-side required field validation |
+| `e2e/mobile.spec.js` | Phone viewport (`375×812`) zero horizontal overflow and mobile navigation drawer |
+| `e2e/a11y.spec.js` | `@axe-core/playwright` scan across all 8 mandatory pages (fails on serious/critical violations) |
+
+To point Playwright at the Vite dev server instead of Docker Compose: `E2E_BASE_URL=http://localhost:5173 npm run test:e2e`.
+
+GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs all three checks (`backend` pytest, `frontend` build, and Dockerized `e2e`) automatically on every push and pull request to `main`.
 
 ---
 
@@ -433,5 +464,5 @@ Integrity rules are enforced in the database as well as in the API, so bad data 
 - **Renewal is manual.** Auto-renewal is stored and shown, but nothing renews or expires subscriptions automatically when the date passes (the brief says auto-renewal is informational). An Active subscription whose date has passed is shown as "overdue".
 - **Schema changes are plain SQL**, not versioned migrations (e.g. Alembic). Re-running `schema.sql` wipes the data.
 - **Single currency (INR).**
-- The frontend has no automated tests; the backend API and business logic are covered by pytest.
+- The backend API and business logic are covered by 85 `pytest` tests, and the frontend is covered by 11 Playwright E2E and `axe-core` accessibility tests; isolated React component unit tests were not added.
 - Not deployed to a public URL.

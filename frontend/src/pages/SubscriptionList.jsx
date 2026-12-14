@@ -33,7 +33,7 @@ export default function SubscriptionList() {
   }, [search]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function update(key, value) {
-    const next = new URLSearchParams(params)
+    const next = new URLSearchParams(window.location.search)
     if (value) next.set(key, value); else next.delete(key)
     setParams(next, { replace: true })
   }
@@ -78,7 +78,7 @@ export default function SubscriptionList() {
             onChange={(e) => update('low_utilization', e.target.checked ? 'true' : '')} />
           Under 50% used
         </label>
-        {anyFilter && <button className="btn btn-link" onClick={() => { setSearch(''); setParams({}) }}>Clear</button>}
+        {anyFilter && <button className="btn btn-link" onClick={() => { pushed.current = ''; setSearch(''); setParams({}) }}>Clear</button>}
       </div>
 
       {get('renewing_within_days') && (

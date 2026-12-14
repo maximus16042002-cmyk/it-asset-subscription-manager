@@ -43,7 +43,7 @@ export default function AssetList() {
   }, [search]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function update(key, value) {
-    const next = new URLSearchParams(params)
+    const next = new URLSearchParams(window.location.search)
     if (value) next.set(key, value); else next.delete(key)
     setParams(next, { replace: true })
   }
@@ -84,7 +84,7 @@ export default function AssetList() {
         <select value={filters.sort} onChange={(e) => update('sort', e.target.value)} aria-label="Sort">
           {SORTS.map(([v, l]) => <option key={v} value={v}>Sort: {l}</option>)}
         </select>
-        {anyFilter && <button className="btn btn-link" onClick={() => { setSearch(''); setParams({}) }}>Clear</button>}
+        {anyFilter && <button className="btn btn-link" onClick={() => { pushed.current = ''; setSearch(''); setParams({}) }}>Clear</button>}
       </div>
 
       <ErrorBanner error={list.error} onRetry={list.reload} />
