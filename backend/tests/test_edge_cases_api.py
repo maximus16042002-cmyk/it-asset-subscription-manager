@@ -67,3 +67,69 @@ def test_search_wildcards_are_literal(client, path, text):
     r = client.get(path, params={"search": text})
     assert r.status_code == 200
     assert r.json()["items"] == []
+
+
+def test_db_rejects_lowercase_duplicate_employee_id_directly(client):
+    from sqlalchemy.exc import IntegrityError
+    from app.database import SessionLocal
+    from app.models import Employee
+
+    db = SessionLocal()
+    try:
+        db.add(Employee(
+            employee_id="emp001",  # seeded row is EMP001
+            employee_name="Bypass Test",
+            email="bypass.emp@example.com",
+            department="Engineering",
+        ))
+        with pytest.raises(IntegrityError):
+            db.commit()
+        db.rollback()
+    finally:
+        db.close()
+
+
+def test_db_rejects_lowercase_duplicate_asset_code_directly(client):
+    from datetime import date
+    from decimal import Decimal
+    from sqlalchemy.exc import IntegrityError
+    from app.database import SessionLocal
+    from app.models import Asset
+
+    db = SessionLocal()
+    try:
+        db.add(Asset(
+            asset_code="ast-lap-001",  # seeded row is AST-LAP-001
+            asset_name="Bypass Laptop",
+            asset_category="Laptop",
+            brand="Dell",
+            model="XPS",
+            serial_number="SN-BYPASS-1",
+            purchase_date=date(2026, 1, 1),
+            purchase_price=Decimal("50000.00"),
+            warranty_expiry_date=date(2027, 1, 1),
+        ))
+        with pytest.raises(IntegrityError):
+            db.commit()
+        db.rollback()
+    finally:
+        db.close()
+
+
+def test_integrity_error_handler_returns_409_on_case_insensitive_asset_index(client, monkeypatch):
+    # Simulate a race where two requests pass _ensure_code_unique concurrently and the DB unique index fires.
+    monkeypatch.setattr("app.services.assets._ensure_code_unique", lambda *args, **kwargs: None)
+    r = client.post("/assets", json={
+        "asset_code": "ast-lap-001",
+        "asset_name": "Race Laptop",
+        "asset_category": "Laptop",
+        "brand": "Apple",
+        "model": "MacBook Pro",
+        "serial_number": "SN-RACE-1",
+        "purchase_date": "2026-01-10",
+        "purchase_price": 100000,
+        "warranty_expiry_date": "2027-01-10",
+    })
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "CONFLICT"
+    assert "uq_assets_asset_code" in r.json()["error"]["details"][0]["message"]

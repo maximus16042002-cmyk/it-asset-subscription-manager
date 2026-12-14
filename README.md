@@ -73,7 +73,7 @@ Built for the PayAssured Full Stack Internship assignment (brief saved in [ASSIG
 
 ### Bonus items done
 - Asset assignment history and subscription renewal history (extra tables).
-- Automated API tests (pytest, 85 tests against a real PostgreSQL database) and Playwright end-to-end + axe-core accessibility tests (11 tests across desktop and mobile viewports).
+- Automated API tests (pytest, 88 tests against a real PostgreSQL database) and Playwright end-to-end + axe-core accessibility tests (11 tests across desktop and mobile viewports).
 - GitHub Actions CI running backend pytest, frontend production build, and Dockerized Playwright E2E tests on every push and pull request to `main`.
 - Docker + Docker Compose setup.
 - Swagger / OpenAPI documentation (FastAPI generates it: `/docs` and `/redoc`).
@@ -154,7 +154,7 @@ The tests live in `backend/tests/` instead of a top-level `/tests` folder so the
 Either **Docker Desktop** (for the one-command setup), or for a manual setup:
 
 - Python 3.11 or newer (developed on 3.12)
-- Node.js 20 or newer and npm (developed on Node 26)
+- Node.js 20.19+ or 22.12+ and npm (developed on Node 26)
 - PostgreSQL 14 or newer (developed on 16), running locally or in Docker
 
 ---
@@ -284,7 +284,7 @@ cd backend
 python -m pytest
 ```
 
-85 tests, about 10 seconds. The schema is built once per run from `db/schema.sql`, and before **each** API test the data is reloaded from `db/seed.sql`, so every test starts from the same data and the SQL files are tested too.
+88 tests, about 10 seconds. The schema is built once per run from `db/schema.sql`, and before **each** API test the data is reloaded from `db/seed.sql`, so every test starts from the same data and the SQL files are tested too.
 
 | File | What it covers |
 | --- | --- |
@@ -436,7 +436,7 @@ Tables required by the brief: `employees`, `assets`, `subscriptions`, with every
 
 Integrity rules are enforced in the database as well as in the API, so bad data cannot get in even by direct SQL:
 
-- `UNIQUE` on `employees.employee_id`, `employees.email`, `assets.asset_code`
+- Case-insensitive uniqueness: unique indexes on `upper(employees.employee_id)` (`uq_employees_employee_id`) and `upper(assets.asset_code)` (`uq_assets_asset_code`), plus `UNIQUE` on `employees.email` (enforced lower case via `CHECK`)
 - `CHECK` constraints for every enum value, `purchase_price > 0`, `subscription_cost > 0`, `total_licenses > 0`, `0 ≤ used_licenses ≤ total_licenses`, `warranty_expiry_date ≥ purchase_date`, `next_renewal_date ≥ subscription_start_date`
 - `ck_assets_assignment_consistent`: status is `Assigned` **if and only if** `assigned_employee_id` is set
 - Foreign keys: `assets.assigned_employee_id → employees.id` (nullable, `ON DELETE RESTRICT`), history tables → their parents
@@ -464,5 +464,5 @@ Integrity rules are enforced in the database as well as in the API, so bad data 
 - **Renewal is manual.** Auto-renewal is stored and shown, but nothing renews or expires subscriptions automatically when the date passes (the brief says auto-renewal is informational). An Active subscription whose date has passed is shown as "overdue".
 - **Schema changes are plain SQL**, not versioned migrations (e.g. Alembic). Re-running `schema.sql` wipes the data.
 - **Single currency (INR).**
-- The backend API and business logic are covered by 85 `pytest` tests, and the frontend is covered by 11 Playwright E2E and `axe-core` accessibility tests; isolated React component unit tests were not added.
+- The backend API and business logic are covered by 88 `pytest` tests, and the frontend is covered by 11 Playwright E2E and `axe-core` accessibility tests; isolated React component unit tests were not added.
 - Not deployed to a public URL.

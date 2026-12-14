@@ -50,13 +50,13 @@ CREATE TABLE employees (
     created_at         TIMESTAMPTZ  NOT NULL DEFAULT now(),
     updated_at         TIMESTAMPTZ  NOT NULL DEFAULT now(),
 
-    CONSTRAINT uq_employees_employee_id UNIQUE (employee_id),
     CONSTRAINT uq_employees_email UNIQUE (email),
     CONSTRAINT ck_employees_status CHECK (employment_status IN ('Active', 'Inactive')),
     -- the API stores emails in lower case; this keeps uniqueness case-insensitive
     CONSTRAINT ck_employees_email_lower CHECK (email = lower(email))
 );
 
+CREATE UNIQUE INDEX uq_employees_employee_id ON employees (upper(employee_id));
 CREATE INDEX ix_employees_department ON employees (department);
 CREATE INDEX ix_employees_status ON employees (employment_status);
 
@@ -85,7 +85,6 @@ CREATE TABLE assets (
     created_at            TIMESTAMPTZ   NOT NULL DEFAULT now(),
     updated_at            TIMESTAMPTZ   NOT NULL DEFAULT now(),
 
-    CONSTRAINT uq_assets_asset_code UNIQUE (asset_code),
     CONSTRAINT ck_assets_category CHECK (asset_category IN (
         'Laptop', 'Desktop', 'Mobile Phone', 'Monitor',
         'Networking Equipment', 'Accessories', 'Other')),
@@ -100,6 +99,7 @@ CREATE TABLE assets (
         (asset_status = 'Assigned') = (assigned_employee_id IS NOT NULL))
 );
 
+CREATE UNIQUE INDEX uq_assets_asset_code ON assets (upper(asset_code));
 CREATE INDEX ix_assets_category ON assets (asset_category);
 CREATE INDEX ix_assets_status ON assets (asset_status);
 CREATE INDEX ix_assets_assigned_employee ON assets (assigned_employee_id);

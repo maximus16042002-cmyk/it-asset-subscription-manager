@@ -223,7 +223,7 @@ docker run -d --name itam-pg -e POSTGRES_USER=itam -e POSTGRES_PASSWORD=secret -
 cd backend && python -m venv .venv && .venv\Scripts\activate && pip install -r requirements.txt
 python scripts/init_db.py          # tables + sample data
 uvicorn app.main:app --reload      # http://127.0.0.1:8000/docs
-python -m pytest                   # 85 backend tests
+python -m pytest                   # 88 backend tests
 # frontend
 cd frontend && npm install && npm run dev   # http://localhost:5173
 npm run test:e2e                            # 11 Playwright E2E + a11y tests (requires running app)
