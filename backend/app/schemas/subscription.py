@@ -15,8 +15,8 @@ class SubscriptionCreate(InputModel):
     billing_cycle: BillingCycle
     subscription_start_date: date
     next_renewal_date: date
-    total_licenses: int = Field(gt=0)
-    used_licenses: int = Field(default=0, ge=0)
+    total_licenses: int = Field(gt=0, le=1_000_000)
+    used_licenses: int = Field(default=0, ge=0, le=1_000_000)
     subscription_status: SubscriptionStatus = SubscriptionStatus.ACTIVE
     auto_renewal: bool = False
     notes: NotesText | None = None
@@ -32,8 +32,8 @@ class SubscriptionUpdate(InputModel):
     billing_cycle: BillingCycle | None = None
     subscription_start_date: date | None = None
     next_renewal_date: date | None = None
-    total_licenses: int | None = Field(default=None, gt=0)
-    used_licenses: int | None = Field(default=None, ge=0)
+    total_licenses: int | None = Field(default=None, gt=0, le=1_000_000)
+    used_licenses: int | None = Field(default=None, ge=0, le=1_000_000)
     subscription_status: SubscriptionStatus | None = None
     auto_renewal: bool | None = None
     notes: NotesText | None = None

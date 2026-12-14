@@ -3,12 +3,14 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.enums import EmploymentStatus
-from app.errors import conflict, not_found
+from app.errors import conflict, is_valid_id, not_found, reject_nulls
 from app.models import Asset, Employee
 from app.schemas.employee import EmployeeCreate, EmployeeUpdate
 
 
 def get_employee_or_404(db: Session, employee_pk: int) -> Employee:
+    if not is_valid_id(employee_pk):
+        raise not_found("Employee", employee_pk)
     employee = db.get(Employee, employee_pk)
     if employee is None:
         raise not_found("Employee", employee_pk)
@@ -92,7 +94,8 @@ def create_employee(db: Session, payload: EmployeeCreate) -> dict:
 
 def update_employee(db: Session, employee_pk: int, payload: EmployeeUpdate) -> dict:
     employee = get_employee_or_404(db, employee_pk)
-    changes = payload.model_dump(exclude_unset=True, exclude_none=True)
+    changes = payload.model_dump(exclude_unset=True)
+    reject_nulls(changes, nullable=())  # every employee field is required
     _ensure_unique(db, changes.get("employee_id"), changes.get("email"), exclude_pk=employee.id)
     for field, value in changes.items():
         setattr(employee, field, value.value if hasattr(value, "value") else value)

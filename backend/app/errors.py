@@ -35,8 +35,26 @@ class AppError(Exception):
         self.details = details or []
 
 
+# Largest value a PostgreSQL INTEGER / SERIAL column can hold.
+MAX_DB_INT = 2_147_483_647
+
+
 def not_found(entity: str, entity_id: int) -> AppError:
     return AppError(status.HTTP_404_NOT_FOUND, "NOT_FOUND", f"{entity} with id {entity_id} was not found")
+
+
+def is_valid_id(entity_id: int) -> bool:
+    """Ids are positive and fit in an INTEGER column. Anything else cannot exist,
+    so callers answer 404 without sending an out-of-range number to the database."""
+    return 1 <= entity_id <= MAX_DB_INT
+
+
+def reject_nulls(changes: dict, nullable: tuple[str, ...] = ("notes",)) -> None:
+    """PATCH rule: `null` clears a nullable field (e.g. notes) but is an error for
+    required fields like asset_name, instead of being silently ignored."""
+    bad = [{"field": f, "message": "cannot be empty"} for f, v in changes.items() if v is None and f not in nullable]
+    if bad:
+        raise validation_error(bad)
 
 
 def conflict(message: str, field: str | None = None) -> AppError:
@@ -58,6 +76,10 @@ def _friendly_pydantic_message(err: dict) -> str:
     ctx = err.get("ctx") or {}
     if kind == "missing":
         return "is required"
+    if kind == "json_invalid":
+        return "is not valid JSON"
+    if kind in ("less_than_equal", "less_than"):
+        return f"must be {ctx.get('le', ctx.get('lt'))} or less"
     if kind == "extra_forbidden":
         return "is not a field that can be set here"
     if kind == "greater_than":
@@ -83,7 +105,8 @@ def register_error_handlers(app: FastAPI) -> None:
         for err in exc.errors():
             # loc looks like ("body", "purchase_price") or ("query", "status")
             loc = [str(p) for p in err.get("loc", []) if p not in ("body", "query", "path")]
-            details.append({"field": ".".join(loc) or "request", "message": _friendly_pydantic_message(err)})
+            field = "body" if err.get("type") == "json_invalid" else ".".join(loc) or "request"
+            details.append({"field": field, "message": _friendly_pydantic_message(err)})
         summary = "; ".join(f"{d['field']}: {d['message']}" for d in details)
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -103,4 +126,12 @@ def register_error_handlers(app: FastAPI) -> None:
             status_code=status.HTTP_409_CONFLICT,
             content=_body("CONFLICT", "The change conflicts with existing data (database constraint).",
                           [{"field": "database", "message": str(exc.orig).splitlines()[0]}]),
+        )
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected_error(_: Request, exc: Exception):
+        # Last resort: even a bug returns the usual JSON shape instead of a plain-text 500.
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content=_body("INTERNAL_ERROR", "Something went wrong on the server. Please try again."),
         )

@@ -5,7 +5,7 @@ from sqlalchemy import asc, desc, or_, select
 from sqlalchemy.orm import Session
 
 from app.enums import BillingCycle, SortOrder, SubscriptionCategory, SubscriptionStatus
-from app.errors import conflict, not_found, validation_error
+from app.errors import conflict, is_valid_id, not_found, reject_nulls, validation_error
 from app.models import Subscription, SubscriptionRenewal
 from app.schemas.subscription import SubscriptionCreate, SubscriptionUpdate
 from app.services import dates, finance
@@ -20,6 +20,8 @@ SORTABLE = {
 
 
 def get_subscription_or_404(db: Session, sub_pk: int, lock: bool = False) -> Subscription:
+    if not is_valid_id(sub_pk):
+        raise not_found("Subscription", sub_pk)
     q = select(Subscription).where(Subscription.id == sub_pk)
     if lock:
         q = q.with_for_update()
@@ -106,7 +108,8 @@ def create_subscription(db: Session, payload: SubscriptionCreate) -> dict:
 
 def update_subscription(db: Session, sub_pk: int, payload: SubscriptionUpdate) -> dict:
     sub = get_subscription_or_404(db, sub_pk, lock=True)
-    changes = payload.model_dump(exclude_unset=True, exclude_none=True)
+    changes = payload.model_dump(exclude_unset=True)
+    reject_nulls(changes)  # null clears notes; null for any other field is a 422
     merged = lambda f: changes.get(f, getattr(sub, f))  # noqa: E731 - new value if sent, else current
     _check_rules(merged("subscription_cost"), merged("total_licenses"), merged("used_licenses"),
                  merged("subscription_start_date"), merged("next_renewal_date"))

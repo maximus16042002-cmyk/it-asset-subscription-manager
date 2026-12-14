@@ -37,8 +37,11 @@ export default function AssetForm({ initial, mode = 'create', options, onSubmit,
     setErrors(found)
     if (Object.keys(found).length) return
 
+    // Send only the form's own fields. `values` also holds read-only fields from
+    // the loaded asset (id, created_at, ...), which the API rejects.
+    const fields = Object.fromEntries(Object.keys(EMPTY).map((k) => [k, values[k]]))
     const payload = {
-      ...values,
+      ...fields,
       purchase_price: Number(values.purchase_price),
       notes: values.notes.trim() || null,
     }

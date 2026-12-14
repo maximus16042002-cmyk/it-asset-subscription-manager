@@ -5,7 +5,7 @@ from sqlalchemy import asc, desc, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.enums import AssetCategory, AssetStatus, EmploymentStatus, SortOrder
-from app.errors import conflict, not_found, validation_error
+from app.errors import conflict, is_valid_id, not_found, reject_nulls, validation_error
 from app.models import Asset, AssetAssignment, Employee
 from app.schemas.asset import AssetCreate, AssetUpdate
 from app.services import dates
@@ -26,6 +26,8 @@ SORTABLE = {
 
 # ---------------------------------------------------------------- helpers
 def get_asset_or_404(db: Session, asset_pk: int, lock: bool = False) -> Asset:
+    if not is_valid_id(asset_pk):
+        raise not_found("Asset", asset_pk)
     q = select(Asset).where(Asset.id == asset_pk)
     if lock:
         # SELECT ... FOR UPDATE: a second request trying to assign the same
@@ -149,7 +151,8 @@ def create_asset(db: Session, payload: AssetCreate) -> dict:
 
 def update_asset(db: Session, asset_pk: int, payload: AssetUpdate) -> dict:
     asset = get_asset_or_404(db, asset_pk, lock=True)
-    changes = payload.model_dump(exclude_unset=True, exclude_none=True)
+    changes = payload.model_dump(exclude_unset=True)
+    reject_nulls(changes)  # null clears notes; null for any other field is a 422
 
     if "asset_code" in changes:
         _ensure_code_unique(db, changes["asset_code"], exclude_pk=asset.id)

@@ -71,7 +71,7 @@ Built for the PayAssured Full Stack Internship assignment (brief saved in [ASSIG
 
 ### Bonus items done
 - Asset assignment history and subscription renewal history (extra tables).
-- Automated API tests (pytest, 62 tests against a real PostgreSQL database).
+- Automated API tests (pytest, 74 tests against a real PostgreSQL database).
 - Docker + Docker Compose setup.
 - Swagger / OpenAPI documentation (FastAPI generates it: `/docs` and `/redoc`).
 
@@ -271,7 +271,7 @@ cd backend
 python -m pytest
 ```
 
-62 tests, about 20 seconds. Before **each** API test the schema is rebuilt from `db/schema.sql` and reloaded from `db/seed.sql`, so the SQL files are tested too.
+74 tests, about 10 seconds. The schema is built once per run from `db/schema.sql`, and before **each** API test the data is reloaded from `db/seed.sql`, so every test starts from the same data and the SQL files are tested too.
 
 | File | What it covers |
 | --- | --- |
@@ -279,6 +279,7 @@ python -m pytest
 | `test_employees_api.py` | Create, uniqueness (case-insensitive), validation, department filter, update, 404s |
 | `test_assets_api.py` | Defaults, validation, assign/unassign flow and every rule that blocks an assignment, status-change rules, filters, sorting, search |
 | `test_subscriptions_api.py` | Calculated fields, validation on create and update, filters, renew (monthly from 31 Jan, quarterly), renew blocked when not Active, 404/422 |
+| `test_edge_cases_api.py` | Out-of-range ids give 404, PATCH with `null` (clears notes, rejected for required fields), malformed JSON, oversized license counts |
 | `test_dashboard_api.py` | Every summary card checked against the seed, cancelled/expired excluded, 30-day boundaries, retired assets excluded, breakdown totals add up |
 
 ---
@@ -295,7 +296,7 @@ Base URL: `http://127.0.0.1:8000`. Full interactive docs: **`/docs`** (Swagger) 
   {"error": {"code": "VALIDATION_ERROR", "message": "purchase_price: must be greater than 0",
              "details": [{"field": "purchase_price", "message": "must be greater than 0"}]}}
   ```
-- Status codes: `200` OK, `201` created, `404` unknown id, `409` conflict (duplicate value or an action the current state does not allow, e.g. assigning a retired asset), `422` invalid input. Unknown body fields are rejected with 422.
+- Status codes: `200` OK, `201` created, `404` unknown id, `409` conflict (duplicate value or an action the current state does not allow, e.g. assigning a retired asset), `422` invalid input. Unknown body fields are rejected with 422. Ids that cannot exist (0, negative, or too large for the database) return 404. In a PATCH body, `null` clears `notes`; `null` for any other field is a 422. Unexpected server errors still return the same JSON error shape (`500`, code `INTERNAL_ERROR`).
 - `{id}` is the database id (`employees.id`, `assets.id`, `subscriptions.id`), not the human code like `EMP001`.
 
 ### Employees

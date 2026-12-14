@@ -1,9 +1,10 @@
 """Test setup.
 
 API tests run against a real PostgreSQL database named by TEST_DATABASE_URL
-(a separate database, never the one you develop on). Before every test the
-schema is rebuilt from db/schema.sql and filled from db/seed.sql, so each
-test starts from the same known data and the SQL files themselves get tested.
+(a separate database, never the one you develop on). The schema is built
+once per run from db/schema.sql, and before every API test the data is
+reloaded from db/seed.sql, so each test starts from the same known data and
+the SQL files themselves get tested.
 """
 import os
 from pathlib import Path

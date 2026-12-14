@@ -32,8 +32,11 @@ export default function SubscriptionForm({ initial, options, onSubmit, onCancel,
     if (Object.keys(found).length) return
     setSaving(true)
     try {
+      // Only the form's own fields: `values` also holds read-only fields
+      // (id, computed costs, renewal history) when editing, which the API rejects.
+      const fields = Object.fromEntries(Object.keys(EMPTY).map((k) => [k, values[k]]))
       await onSubmit({
-        ...values,
+        ...fields,
         subscription_cost: Number(values.subscription_cost),
         total_licenses: Number(values.total_licenses),
         used_licenses: Number(values.used_licenses),
