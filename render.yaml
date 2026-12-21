@@ -1,6 +1,8 @@
 # Render Blueprint for the hosted demo: Render dashboard -> New -> Blueprint -> pick this repo.
 # Creates a free PostgreSQL database, the API (FastAPI) and the frontend (static site).
 # On first start the API creates the tables and loads db/seed.sql (demo logins in README).
+# If you deploy your own copy, Render gives the services other URLs: update
+# CORS_ORIGINS and VITE_API_URL below to match.
 databases:
   - name: itam-db
     plan: free
@@ -28,11 +30,10 @@ services:
         generateValue: true
       - key: APP_TIMEZONE
         value: Asia/Kolkata
+      # Public URL of the static site below. (Render's `fromService ... host`
+      # gives the private network name, which a browser cannot use.)
       - key: CORS_ORIGINS
-        fromService:
-          name: itam-web
-          type: web
-          property: host
+        value: https://itam-web.onrender.com
 
   - type: web
     name: itam-web
@@ -44,8 +45,6 @@ services:
         source: /*
         destination: /index.html
     envVars:
+      # Public URL Render gave the API service above.
       - key: VITE_API_URL
-        fromService:
-          name: itam-api
-          type: web
-          property: host
+        value: https://itam-api-pgji.onrender.com
