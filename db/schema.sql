@@ -20,8 +20,14 @@ SET client_min_messages = warning;  -- hide "table does not exist, skipping" not
 --  * Two extra tables keep history (bonus features):
 --      asset_assignments       - who had which asset, from when to when
 --      subscription_renewals   - every renewal action and the dates it moved
+--  * users             - people who can sign in (Admin = full access,
+--                        Viewer = read only). Passwords are stored only as
+--                        salted PBKDF2-SHA256 hashes.
+--  * monthly_budgets   - the technology budget set for each month
 -- =====================================================================
 
+DROP TABLE IF EXISTS monthly_budgets CASCADE;
+DROP TABLE IF EXISTS users CASCADE;
 DROP TABLE IF EXISTS subscription_renewals CASCADE;
 DROP TABLE IF EXISTS asset_assignments CASCADE;
 DROP TABLE IF EXISTS subscriptions CASCADE;
@@ -190,3 +196,45 @@ CREATE TABLE subscription_renewals (
 );
 
 CREATE INDEX ix_subscription_renewals_subscription ON subscription_renewals (subscription_id);
+
+-- ---------------------------------------------------------------------
+-- users  (login + role-based access; bonus feature)
+-- ---------------------------------------------------------------------
+CREATE TABLE users (
+    id             SERIAL PRIMARY KEY,
+    username       VARCHAR(40)  NOT NULL,
+    full_name      VARCHAR(100) NOT NULL,
+    password_hash  VARCHAR(200) NOT NULL,
+    role           VARCHAR(10)  NOT NULL DEFAULT 'Viewer',
+    is_active      BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_at     TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_at     TIMESTAMPTZ  NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_users_username UNIQUE (username),
+    CONSTRAINT ck_users_role CHECK (role IN ('Admin', 'Viewer')),
+    -- usernames are stored in lower case, so uniqueness is case-insensitive
+    CONSTRAINT ck_users_username_lower CHECK (username = lower(username))
+);
+
+CREATE TRIGGER trg_users_updated_at
+    BEFORE UPDATE ON users
+    FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- ---------------------------------------------------------------------
+-- monthly_budgets  (technology budget per month; bonus feature)
+-- budget_month is always the first day of the month, e.g. 2026-12-01.
+-- ---------------------------------------------------------------------
+CREATE TABLE monthly_budgets (
+    budget_month  DATE          PRIMARY KEY,
+    amount        NUMERIC(12,2) NOT NULL,
+    notes         TEXT          NULL,
+    created_at    TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at    TIMESTAMPTZ   NOT NULL DEFAULT now(),
+
+    CONSTRAINT ck_monthly_budgets_first_day CHECK (EXTRACT(DAY FROM budget_month) = 1),
+    CONSTRAINT ck_monthly_budgets_amount CHECK (amount > 0)
+);
+
+CREATE TRIGGER trg_monthly_budgets_updated_at
+    BEFORE UPDATE ON monthly_budgets
+    FOR EACH ROW EXECUTE FUNCTION set_updated_at();

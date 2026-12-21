@@ -62,10 +62,15 @@ If any rule fails, `AppError` → `errors.py` handler → `{"error": {"code": "C
 ## 3. Backend file by file
 
 ### `app/main.py`
-Creates the FastAPI app, adds CORS (so the browser on port 5173 may call port 8000), registers the error handlers, includes the five routers. Swagger at `/docs` is generated automatically from the routers and schemas.
+Creates the FastAPI app, adds CORS (so the browser on port 5173 may call port 8000), registers the error handlers, includes the routers. Swagger at `/docs` is generated automatically from the routers and schemas.
 
 ### `app/config.py`
-`Settings` reads `DATABASE_URL`, `CORS_ORIGINS`, `APP_TIMEZONE` from environment variables or the root `.env`. Nothing secret is in the code. `@lru_cache` makes it read once.
+`Settings` reads `DATABASE_URL`, `CORS_ORIGINS`, `APP_TIMEZONE`, `JWT_SECRET`, `JWT_EXPIRE_MINUTES` from environment variables or the root `.env`. Nothing secret is in the code. `@lru_cache` makes it read once.
+
+### `app/security.py` and `app/deps.py` (sign-in)
+- `hash_password` / `verify_password`: PBKDF2-SHA256 with a random salt, 600,000 rounds, stored as `pbkdf2_sha256$rounds$salt$hash`. Compared with `hmac.compare_digest` so timing does not leak anything. For an unknown username we still hash once (`burn_time_for_unknown_user`), so the response time does not reveal which usernames exist.
+- `create_access_token` / `decode_access_token`: a JWT (HS256, signed with `JWT_SECRET`) holding the user id (`sub`) and expiry (`exp`).
+- `deps.py`: `get_current_user` reads the `Authorization: Bearer` header, checks the token, **loads the user from the database** and rejects inactive users (401). `require_admin` adds the role check (403). Routers use `dependencies=LOGIN` on the whole router and `dependencies=ADMIN` on each POST/PATCH/PUT.
 
 ### `app/database.py`
 Creates the SQLAlchemy `engine` (connection pool) and `SessionLocal`. `get_db()` is a FastAPI *dependency*: it opens a session for each request and always closes it in `finally`.
@@ -111,6 +116,11 @@ CRUD + rules for each module. Look for:
 - Subscription numbers: load the Active rows, then sum `finance.monthly_equivalent(...)` etc. in Python with `Decimal`. Reusing `finance.py` means the dashboard and the subscription list always agree.
 - 30-day windows: `BETWEEN today AND today + 30` (both included).
 
+### `app/services/export.py`, `budget.py`, `recommendations.py` (bonus)
+- `export.py`: turns the same list the page shows into CSV using `csv.writer`. Column list = (header, function that picks the value). Formula-looking text gets a `'` in front (CSV injection).
+- `budget.py`: spend for a month = monthly equivalent of Active subscriptions (same `finance.py` function as the dashboard) + purchase price of assets bought in that month. Status: over 100% → Over budget, 90%+ → Near limit.
+- `recommendations.py`: one loop over Active subscriptions with plain `if` rules (0 used → cancel, under 50% → reduce, renewing in 30 days → review, monthly for a year → ask about yearly), then a group-by-category pass for overlaps. Only rules with a provable saving get an amount.
+
 ### `app/routers/`
 Thin HTTP layer. Note `status_: ... = Query(None, alias="status")`: the URL uses `?status=` but `status` is also the name of FastAPI's status-code module we import, so the Python variable is `status_`.
 
@@ -139,9 +149,11 @@ Key points to mention:
 
 | File | What it does |
 | --- | --- |
-| `src/main.jsx` | Mounts React with the router and the toast provider |
-| `src/App.jsx` | The routes: `/`, `/employees`, `/assets`, `/assets/new`, `/assets/:id`, `/subscriptions`, `/subscriptions/new`, `/subscriptions/:id` |
-| `src/api.js` | The only place that calls `fetch`. Base URL from `VITE_API_URL`. Throws `ApiError` with `fieldErrors` |
+| `src/main.jsx` | Mounts React with the router, the toast provider and the auth provider |
+| `src/App.jsx` | The routes, plus `/login`, `/budget`, `/users`. `RequireLogin` sends signed-out visitors to `/login`; `AdminOnly` keeps Viewers off create pages |
+| `src/auth.jsx` | `useAuth()` → `{ user, isAdmin, login, logout }`. On load it checks a saved token with `GET /auth/me` |
+| `src/api.js` | The only place that calls `fetch`. Base URL from `VITE_API_URL`. Adds the `Authorization` header, signs out on any 401, `api.download()` for CSV. Throws `ApiError` with `fieldErrors` |
+| `src/components/AssetQr.jsx` | QR label (npm `qrcode`) linking to the asset page; print CSS prints only the label |
 | `src/hooks/useFetch.js` | `{ data, loading, error, reload, setData }` for a URL; re-fetches when the URL changes; ignores late responses |
 | `src/format.js` | `formatINR` (Indian grouping ₹1,20,000), `formatDate` (parses `YYYY-MM-DD` without time-zone shifts), `daysLabel` |
 | `src/validation.js` | The same rules as the backend, for instant feedback. The server still checks everything |
@@ -177,7 +189,13 @@ Patterns worth pointing out:
 
 **Why are cancelled subscriptions shown but not counted?** The brief says to exclude them from recurring expenses; they still exist as records. Every subscription has `counts_toward_expenses` so the UI can say so.
 
-**What would you add next?** Login + roles, pagination, delete/archive endpoints, Alembic migrations, a nightly job that marks lapsed subscriptions Expired, CSV export, React component unit tests.
+**Why check the role in the database instead of trusting the token?** A token lives for hours. If an Admin is demoted or a user is deactivated, the very next request should be refused. One primary-key lookup per request is cheap.
+
+**Why hide buttons for Viewers if the API already blocks them?** The API is the real protection (a Viewer with curl still gets 403). Hiding buttons is just so Viewers do not click things that will fail.
+
+**Why is the CSV download a fetch + blob and not a link?** A normal link cannot send the `Authorization` header. The backend also has to list `Content-Disposition` in CORS `expose_headers`, or the browser hides the file name from JavaScript.
+
+**What would you add next?** Pagination, delete/archive endpoints, Alembic migrations, a nightly job that marks lapsed subscriptions Expired, login rate limiting and HttpOnly cookies, React component unit tests.
 
 ---
 
@@ -203,13 +221,16 @@ Backend: `WINDOW_DAYS` in `services/dashboard.py` and `WARRANTY_ALERT_DAYS` in `
 5. `components/AssetForm.jsx`: add it to `EMPTY` and add a `<Field>`; show it in `AssetDetail.jsx`.
 
 **Add a delete endpoint for subscriptions**
-Router: `@router.delete("/{subscription_id}", status_code=204)`. Service: `get_subscription_or_404`, `db.delete(sub)`, `db.commit()`. History rows go too (`ON DELETE CASCADE`). For employees, deleting someone who holds an asset fails on the foreign key (`RESTRICT`): return 409 with a clear message instead.
+Router: `@router.delete("/{subscription_id}", status_code=204, dependencies=ADMIN)`. Service: `get_subscription_or_404`, `db.delete(sub)`, `db.commit()`. History rows go too (`ON DELETE CASCADE`). For employees, deleting someone who holds an asset fails on the foreign key (`RESTRICT`): return 409 with a clear message instead.
 
 **Add pagination to `GET /assets`**
 Add `limit: int = Query(50, le=200)` and `offset: int = 0`; in the service do `q.limit(limit).offset(offset)`, and return the total from a `select(func.count()).select_from(...)` with the same filters.
 
-**Add a CSV export**
-`from fastapi.responses import StreamingResponse`; build rows with `csv.writer` into `io.StringIO`; return with `media_type="text/csv"` and a `Content-Disposition: attachment; filename=assets.csv` header. Reuse `list_assets(...)` so the export respects the same filters.
+**Add a CSV column**
+In `services/export.py`, add a `(header, lambda r: r["field"])` pair to the right column list. The list endpoint and the export share the same service function, so nothing else changes.
+
+**Add a third role, e.g. `Auditor`**
+Add it to `UserRole` in `enums.py` and to the `CHECK` on `users.role` in `schema.sql`; write a dependency like `require_admin` in `deps.py` that allows the roles you want, and use it on the endpoints.
 
 ---
 
@@ -223,8 +244,8 @@ docker run -d --name itam-pg -e POSTGRES_USER=itam -e POSTGRES_PASSWORD=secret -
 cd backend && python -m venv .venv && .venv\Scripts\activate && pip install -r requirements.txt
 python scripts/init_db.py          # tables + sample data
 uvicorn app.main:app --reload      # http://127.0.0.1:8000/docs
-python -m pytest                   # 88 backend tests
+python -m pytest                   # 136 backend tests
 # frontend
 cd frontend && npm install && npm run dev   # http://localhost:5173
-npm run test:e2e                            # 11 Playwright E2E + a11y tests (requires running app)
+npm run test:e2e                            # 16 Playwright E2E + a11y tests (requires running app)
 ```

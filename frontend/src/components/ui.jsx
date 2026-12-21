@@ -1,6 +1,8 @@
 // Small shared UI pieces used across pages.
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { api } from '../api'
+import { useToast } from './Toast'
 
 export function PageHeader({ title, subtitle, actions, back }) {
   return (
@@ -110,4 +112,22 @@ export function UtilizationBar({ pct, low }) {
       <span className={`util-label ${low ? 'low' : ''}`}>{pct}%{low && ' · Low'}</span>
     </div>
   )
+}
+
+// "Export CSV" button for list pages. `path` is the export URL with the page's current filters.
+export function ExportButton({ path }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  async function run() {
+    setBusy(true)
+    try {
+      const name = await api.download(path)
+      toast.success(`Downloaded ${name}`)
+    } catch (e) {
+      toast.error(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <button className="btn" onClick={run} disabled={busy}>{busy ? 'Exporting…' : 'Export CSV'}</button>
 }

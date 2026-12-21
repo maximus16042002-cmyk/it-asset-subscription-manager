@@ -17,7 +17,7 @@ CREATE FUNCTION pg_temp.d(n integer) RETURNS date AS $$
 $$ LANGUAGE sql STABLE;
 
 -- Re-runnable: wipe existing rows and reset the id sequences.
-TRUNCATE subscription_renewals, asset_assignments, subscriptions, assets, employees
+TRUNCATE monthly_budgets, users, subscription_renewals, asset_assignments, subscriptions, assets, employees
     RESTART IDENTITY CASCADE;
 
 -- ---------------------------------------------------------------------
@@ -131,3 +131,21 @@ SELECT s.id,
        ((s.next_renewal_date - INTERVAL '1 month')::date + TIME '09:15') AT TIME ZONE 'Asia/Kolkata'
 FROM subscriptions s
 WHERE s.subscription_name = 'Google Workspace Business Standard';
+
+-- ---------------------------------------------------------------------
+-- Users (demo logins; passwords are stored only as PBKDF2 hashes)
+--   admin  / Admin@2026   -> Admin  (can create and change everything)
+--   viewer / Viewer@2026  -> Viewer (read only)
+-- Change these passwords (Users page) before using the app for real data.
+-- ---------------------------------------------------------------------
+INSERT INTO users (username, full_name, password_hash, role) VALUES
+    ('admin',  'IT Admin',      'pbkdf2_sha256$600000$1R3Xj+yu/dRnlit6p8zieg==$coQmzPR/q8dh1gX9Cllwe5uiFvlh9dcHMIL76Lvcjug=', 'Admin'),
+    ('viewer', 'Finance Viewer', 'pbkdf2_sha256$600000$U+zdJe/Bx/rsBAcyYH7Qsw==$5E2MjGtpmKEB9TJZWYfRdFXzAJzB6B9djwOc9TFX6DA=', 'Viewer');
+
+-- ---------------------------------------------------------------------
+-- Monthly technology budgets: this month and the two before it (IST).
+-- ---------------------------------------------------------------------
+INSERT INTO monthly_budgets (budget_month, amount, notes) VALUES
+    (date_trunc('month', pg_temp.d(0))::date,                         150000.00, 'Covers year-end software renewals'),
+    ((date_trunc('month', pg_temp.d(0)) - INTERVAL '1 month')::date,  120000.00, NULL),
+    ((date_trunc('month', pg_temp.d(0)) - INTERVAL '2 months')::date, 120000.00, NULL);

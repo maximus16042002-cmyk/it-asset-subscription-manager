@@ -10,6 +10,8 @@ Built for the PayAssured Full Stack Internship assignment (brief saved in [ASSIG
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, Pydantic 2
 - **Database:** PostgreSQL 16
 
+**Demo logins** (from the sample data): `admin` / `Admin@2026` can do everything; `viewer` / `Viewer@2026` can only look. Change them on the Users page before storing real data.
+
 ![Dashboard](screenshots/01-dashboard.png)
 
 ---
@@ -68,12 +70,34 @@ Built for the PayAssured Full Stack Internship assignment (brief saved in [ASSIG
 - Tables: Active subscriptions renewing within 30 days, non-retired assets whose warranty ends within 30 days.
 - Every number is calculated by the backend from database rows on each request; "today" is the current date in IST.
 
+### Sign-in and roles (bonus)
+- Username + password sign-in (`POST /auth/login`) returns a signed JWT that the frontend sends as `Authorization: Bearer …`. Tokens expire after `JWT_EXPIRE_MINUTES` (8 hours by default).
+- Two roles. **Admin** can create and change everything and manage users. **Viewer** can open every page and export CSV but sees no edit buttons, and the API answers `403` if a Viewer tries to change data anyway.
+- The role is read from the database on every request, not trusted from the token, so demoting or deactivating a user takes effect at once.
+- Passwords are stored as salted PBKDF2-SHA256 hashes (600,000 rounds, Python standard library). Wrong username and wrong password give the same message.
+- An Admin cannot demote or deactivate themselves, and the last active Admin cannot be removed, so nobody gets locked out.
+
+### CSV export and QR labels (bonus)
+- **Export CSV** on the Employees, IT Assets and Subscriptions pages downloads exactly the rows on screen with the current filters and sort. Money has 2 decimals, dates are `YYYY-MM-DD`, and the file opens correctly in Excel (UTF-8 with BOM). Cells that start with `=`, `+`, `-` or `@` are prefixed with `'` so a note cannot run as a spreadsheet formula.
+- Every asset page shows a **QR label** (asset ID, name and serial) that links to that asset in the app, with a **Print label** button that prints only the label.
+
+### Budget and cost-saving suggestions (bonus)
+- **Budget & Savings** page: an Admin sets a technology budget per month. The page shows spend for the month (monthly equivalent of Active subscriptions + assets bought that month), what is left, % used, and a status: Under budget, Near limit (90% or more) or Over budget. A 6-month chart compares spend with budget.
+- **Cost-saving suggestions** from simple rules over Active subscriptions, most important first:
+  - no licenses used → cancel or pause (saving = full monthly cost)
+  - under 50% used → reduce to the number used (saving = cost of the unused licenses)
+  - either of those and renewing within 30 days → review before the renewal date
+  - 2+ subscriptions in the same category → check for overlap
+  - paid monthly for over a year → ask the provider about yearly pricing
+- A saving is only shown when it follows from our own cost and license data; there are no made-up vendor discounts, and each subscription counts once in the total.
+
 ### UI
 - Sidebar navigation, responsive layout (sidebar becomes a menu on phones), client-side form validation that mirrors the backend, server errors shown next to the right field, loading spinners, empty states, confirmation dialogs for assign/unassign/renew, and toast messages after successful actions.
 
 ### Bonus items done
 - Asset assignment history and subscription renewal history (extra tables).
-- Automated API tests (pytest, 88 tests against a real PostgreSQL database) and Playwright end-to-end + axe-core accessibility tests (11 tests across desktop and mobile viewports).
+- Authentication with Admin / Viewer roles, CSV export, asset QR labels, monthly budget vs spend, and cost-saving suggestions (described above).
+- Automated API tests (pytest, 136 tests against a real PostgreSQL database) and Playwright end-to-end + axe-core accessibility tests (16 tests across desktop and mobile viewports, after a sign-in setup step).
 - GitHub Actions CI running backend pytest, frontend production build, and Dockerized Playwright E2E tests on every push and pull request to `main`.
 - Docker + Docker Compose setup.
 - Swagger / OpenAPI documentation (FastAPI generates it: `/docs` and `/redoc`).
@@ -162,7 +186,7 @@ Either **Docker Desktop** (for the one-command setup), or for a manual setup:
 ## Quick start with Docker (one command)
 
 ```bash
-cp .env.example .env        # then set POSTGRES_PASSWORD (and the <your-password> parts)
+cp .env.example .env        # then set POSTGRES_PASSWORD (and the <your-password> parts) and JWT_SECRET
 docker compose up --build
 ```
 
@@ -170,6 +194,7 @@ docker compose up --build
 
 - Frontend: http://localhost:8080
 - API: http://localhost:8000, Swagger UI: http://localhost:8000/docs
+- Sign in with `admin` / `Admin@2026` (or `viewer` / `Viewer@2026` for read-only)
 
 The database container runs `db/schema.sql` and `db/seed.sql` automatically the first time. To start again from fresh sample data: `docker compose down -v` then `docker compose up --build`.
 
@@ -193,6 +218,8 @@ All configuration lives in one `.env` file in the repository root (the backend a
 | `TEST_DATABASE_URL` | tests | `postgresql+psycopg://itam:secret@127.0.0.1:5432/itam_test` | Throwaway DB for pytest (wiped each run) |
 | `CORS_ORIGINS` | backend | `http://localhost:5173,http://127.0.0.1:5173` | Frontend origins allowed to call the API |
 | `APP_TIMEZONE` | backend | `Asia/Kolkata` | Time zone for "today" (renewals, warranty) |
+| `JWT_SECRET` | backend | 64 random hex characters | Signs login tokens. Required, at least 32 characters. Generate: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `JWT_EXPIRE_MINUTES` | backend | `480` | How long a sign-in lasts |
 | `VITE_API_URL` | frontend | `http://127.0.0.1:8000` | Where the browser sends API requests |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Docker Compose | `itam` / *your password* / `itam` | Database container credentials |
 
@@ -284,7 +311,7 @@ cd backend
 python -m pytest
 ```
 
-88 tests, about 10 seconds. The schema is built once per run from `db/schema.sql`, and before **each** API test the data is reloaded from `db/seed.sql`, so every test starts from the same data and the SQL files are tested too.
+136 tests, about 15 seconds. The schema is built once per run from `db/schema.sql`, and before **each** API test the data is reloaded from `db/seed.sql`, so every test starts from the same data and the SQL files are tested too.
 
 | File | What it covers |
 | --- | --- |
@@ -306,13 +333,14 @@ npx playwright install chromium   # first time only
 npm run test:e2e
 ```
 
-11 tests (Chromium desktop + 375×812 phone viewport), creating unique records so the suite is re-runnable against a live database:
+16 tests (Chromium desktop + 375×812 phone viewport), creating unique records so the suite is re-runnable against a live database. A `setup` step signs in once as the demo Admin and the other tests reuse that login:
 
 | File | What it covers |
 | --- | --- |
 | `e2e/app.spec.js` | Dashboard metrics vs API, employee create & duplicates, asset register/assign/unassign/history, inactive employee exclusion, low-utilization highlighting, subscription renewal, edit persistence across reload, filters/sorting/literal `%` search/sidebar reset, client-side required field validation |
 | `e2e/mobile.spec.js` | Phone viewport (`375×812`) zero horizontal overflow and mobile navigation drawer |
-| `e2e/a11y.spec.js` | `@axe-core/playwright` scan across all 8 mandatory pages (fails on serious/critical violations) |
+| `e2e/bonus.spec.js` | Sign-in redirect and wrong password, Viewer sees no edit actions and cannot open admin pages, QR label shown, CSV export matches the filtered list, setting a budget changes the status, cost-saving suggestions shown |
+| `e2e/a11y.spec.js` | `@axe-core/playwright` scan across all 8 mandatory pages plus Budget, Users and Sign in (fails on serious/critical violations) |
 
 To point Playwright at the Vite dev server instead of Docker Compose: `E2E_BASE_URL=http://localhost:5173 npm run test:e2e`.
 
@@ -334,11 +362,25 @@ Base URL: `http://127.0.0.1:8000`. Full interactive docs: **`/docs`** (Swagger) 
   ```
 - Status codes: `200` OK, `201` created, `404` unknown id, `409` conflict (duplicate value or an action the current state does not allow, e.g. assigning a retired asset), `422` invalid input. Unknown body fields are rejected with 422. Ids that cannot exist (0, negative, or too large for the database) return 404. In a PATCH body, `null` clears `notes`; `null` for any other field is a 422. Unexpected server errors still return the same JSON error shape (`500`, code `INTERNAL_ERROR`).
 - `{id}` is the database id (`employees.id`, `assets.id`, `subscriptions.id`), not the human code like `EMP001`.
+- **Sign-in:** every endpoint except `POST /auth/login` and `GET /health` needs `Authorization: Bearer <access_token>`. Without a valid token: `401 UNAUTHORIZED`. A Viewer calling a `POST`/`PATCH`/`PUT`: `403 FORBIDDEN`. In Swagger, call `/auth/login`, click **Authorize** and paste the token.
+
+### Sign-in and users
+
+| Method & path | Who | Description |
+| --- | --- | --- |
+| `POST /auth/login` | anyone | `{"username", "password"}` → `access_token`, `token_type`, `expires_in` (seconds), `user` |
+| `GET /auth/me` | signed in | The current user |
+| `GET /users` | Admin | All users |
+| `POST /users` | Admin | `username` (3–40 of `a-z 0-9 . _ -`, saved lower case), `full_name`, `password` (8+ characters), `role` (`Admin`/`Viewer`, default `Viewer`) |
+| `PATCH /users/{id}` | Admin | `full_name`, `role`, `is_active`, `password` (reset) |
+
+Reads (`GET`) need any signed-in user; creating and changing data needs an Admin.
 
 ### Employees
 
 | Method & path | Description | Query / body |
 | --- | --- | --- |
+| `GET /employees/export` | CSV download | same filters as the list |
 | `POST /employees` | Create | `employee_id`, `employee_name`, `email`, `department`, `employment_status` (default `Active`) |
 | `GET /employees` | List | `department`, `status` (`Active`/`Inactive`), `search` |
 | `GET /employees/{id}` | One employee + `assigned_assets` | |
@@ -350,6 +392,7 @@ Base URL: `http://127.0.0.1:8000`. Full interactive docs: **`/docs`** (Swagger) 
 | --- | --- | --- |
 | `POST /assets` | Register | `asset_code`, `asset_name`, `asset_category`, `brand`, `model`, `serial_number`, `purchase_date`, `purchase_price`, `warranty_expiry_date`, optional `asset_status` (default `Available`), optional `assigned_employee_id`, `notes` |
 | `GET /assets` | List | `category`, `status`, `assigned_employee_id`, `search` (name, Asset ID, serial), `sort_by` (`purchase_price`, `purchase_date`, `asset_name`, `asset_code`, `warranty_expiry_date`, `created_at`), `order` (`asc`/`desc`) |
+| `GET /assets/export` | CSV download | same filters and sort as the list |
 | `GET /assets/{id}` | One asset + `assignment_history` | |
 | `PATCH /assets/{id}` | Update details, status or notes | any subset of the create fields except the assignment |
 | `POST /assets/{id}/assign` | Assign to an employee | `{"employee_id": 3}` |
@@ -365,6 +408,7 @@ Each asset also includes `warranty_days_left` and `warranty_expiring_soon` (≤ 
 | --- | --- | --- |
 | `POST /subscriptions` | Register | `subscription_name`, `service_provider`, `subscription_category`, `subscription_cost`, `billing_cycle`, `subscription_start_date`, `next_renewal_date`, `total_licenses`, `used_licenses`, `subscription_status` (default `Active`), `auto_renewal`, `notes` |
 | `GET /subscriptions` | List | `status`, `billing_cycle`, `category`, `search`, `low_utilization` (`true`/`false`), `renewing_within_days`, `sort_by` (`next_renewal_date`, `subscription_cost`, `subscription_name`, `service_provider`, `created_at`), `order` |
+| `GET /subscriptions/export` | CSV download | same filters and sort as the list |
 | `GET /subscriptions/{id}` | One subscription + `renewal_history` | |
 | `PATCH /subscriptions/{id}` | Update details, status, cost, license usage, renewal date, auto-renewal | any subset of the create fields |
 | `POST /subscriptions/{id}/renew` | Renew (Active only) | no body; returns `message`, `renewal`, `subscription` |
@@ -383,6 +427,15 @@ Each subscription also includes the calculated fields `monthly_equivalent_cost`,
 | `GET /dashboard/warranty-expiring?days=30` | Non-retired assets whose warranty ends between today and today + `days` |
 | `GET /dashboard/asset-distribution` | Asset counts by category and by status |
 | `GET /dashboard/license-utilization` | Active subscriptions sorted by utilization, lowest first |
+| `GET /dashboard/recommendations` | Cost-saving suggestions with `severity`, `detail`, `estimated_monthly_saving` (or `null`), and the monthly / annual total |
+
+### Budget
+
+| Method & path | Description |
+| --- | --- |
+| `GET /budget?month=YYYY-MM` | Budget vs spend for a month (default: this month in IST): `budget`, `subscription_spend`, `asset_purchases`, `total_spend`, `remaining`, `used_pct`, `status`, `spend_by_category`, 6-month `history` |
+| `GET /budget/months` | Every month that has a budget |
+| `PUT /budget/{YYYY-MM}` | Admin: set or replace that month's budget `{"amount": 150000, "notes": "…"}` |
 
 ### Helpers
 
@@ -433,6 +486,8 @@ Tables required by the brief: `employees`, `assets`, `subscriptions`, with every
 
 - `asset_assignments(asset_id, employee_id, assigned_at, unassigned_at)`: assignment history. A partial unique index (`WHERE unassigned_at IS NULL`) allows only one open assignment per asset.
 - `subscription_renewals(subscription_id, previous_renewal_date, new_renewal_date, billing_cycle, cost_at_renewal, renewed_at)`: renewal history.
+- `users(username, full_name, password_hash, role, is_active)`: sign-in accounts. `username` is unique and must be lower case (`CHECK`); `role` is `Admin` or `Viewer`.
+- `monthly_budgets(budget_month, amount, notes)`: one row per month, keyed by the 1st of the month (`CHECK` on the day), `amount > 0`.
 
 Integrity rules are enforced in the database as well as in the API, so bad data cannot get in even by direct SQL:
 
@@ -458,11 +513,12 @@ Integrity rules are enforced in the database as well as in the API, so bad data 
 
 ## Known limitations
 
-- **No login or roles.** Anyone who can reach the app can change data. (Authentication was an optional bonus and was not built.)
+- **Sign-in is basic.** There is no self-service password reset, no lock-out after repeated wrong passwords, and no way to cancel a token before it expires (deactivating the user does stop it, because the user is checked on every request). The token is kept in `localStorage`; an `HttpOnly` cookie would be safer against XSS.
+- **Budget spend is an estimate.** There is no record of when a subscription was active in the past, so every month's subscription spend uses today's Active subscriptions. Asset purchases per month are exact.
 - **No delete endpoints.** The brief does not ask for them; records are retired/deactivated instead, which also keeps history intact.
 - **No pagination.** Lists return every matching row, which is fine for hundreds of records but would need `limit`/`offset` for thousands.
 - **Renewal is manual.** Auto-renewal is stored and shown, but nothing renews or expires subscriptions automatically when the date passes (the brief says auto-renewal is informational). An Active subscription whose date has passed is shown as "overdue".
 - **Schema changes are plain SQL**, not versioned migrations (e.g. Alembic). Re-running `schema.sql` wipes the data.
 - **Single currency (INR).**
-- The backend API and business logic are covered by 88 `pytest` tests, and the frontend is covered by 11 Playwright E2E and `axe-core` accessibility tests; isolated React component unit tests were not added.
+- The backend API and business logic are covered by 136 `pytest` tests, and the frontend is covered by 16 Playwright E2E and `axe-core` accessibility tests; isolated React component unit tests were not added.
 - Not deployed to a public URL.

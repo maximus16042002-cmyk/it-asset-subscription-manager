@@ -69,7 +69,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Create CI-only env file
         run: |
-          sed -e 's/<your-password>/itam_ci_password/g' -e 's/<choose-a-password>/itam_ci_password/g' .env.example > .env.ci
+          sed -e 's/<your-password>/itam_ci_password/g' -e 's/<choose-a-password>/itam_ci_password/g' \
+              -e "s/<generate-a-long-random-secret>/$(openssl rand -hex 32)/g" .env.example > .env.ci
       - name: Start Docker Compose stack
         run: docker compose --env-file .env.ci up -d --build
       - name: Wait for API and frontend

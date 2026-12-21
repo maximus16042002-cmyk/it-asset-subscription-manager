@@ -57,7 +57,15 @@ h1, h2, h3, p { margin: 0; }
 .nav-link:hover { background: rgba(255,255,255,0.06); text-decoration: none; color: #fff; }
 .nav-link.active { background: #1f4a7d; color: #fff; }
 .nav-icon { width: 18px; height: 18px; flex-shrink: 0; }
-.sidebar-foot { margin-top: auto; padding: 16px 18px; font-size: 12px; color: #8ea4bd; }
+.sidebar-user {
+  margin-top: auto; padding: 14px 14px 4px; border-top: 1px solid rgba(255,255,255,0.08);
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: center;
+}
+.sidebar-user .avatar { width: 32px; height: 32px; background: #1f4a7d; color: #fff; }
+.sidebar-user-name strong { display: block; color: #fff; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-user-name small { color: #9fb3c9; font-size: 11.5px; }
+.sidebar-user .btn { grid-column: 1 / -1; margin-top: 6px; }
+.sidebar-foot { padding: 10px 18px 16px; font-size: 12px; color: #8ea4bd; }
 
 .main { flex: 1; min-width: 0; }
 .topbar { display: none; }
@@ -247,4 +255,36 @@ td > .tag, td > div.tag { margin: 3px 0 0; }
   .info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .donut-wrap { grid-template-columns: 1fr; }
   .filters > * { flex: 1 1 100%; }
+}
+
+/* ---------- login ---------- */
+.login-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #0f2a4a; }
+.login-card { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 14px; }
+.login-card h1 { font-size: 20px; font-weight: 650; }
+.login-brand { padding: 0 0 14px; border-bottom: 1px solid var(--border); }
+.login-brand strong { color: var(--text); }
+.login-brand small { color: var(--text-2); }
+.login-demo { line-height: 1.6; }
+
+/* ---------- budget & savings ---------- */
+.budget-bar { height: 12px; border-radius: 99px; background: var(--gray-soft); overflow: hidden; margin: 10px 0 6px; }
+.budget-fill { height: 100%; background: var(--green); }
+.budget-fill.near { background: #d48a00; }
+.budget-fill.over { background: var(--red); }
+.badge-red { background: var(--red-soft); color: var(--red); }
+.rec-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.rec { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: start;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; }
+.rec-title { font-weight: 600; }
+.rec-saving { font-weight: 650; color: var(--green); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rec .muted { grid-column: 2 / -1; }
+
+/* ---------- QR label ---------- */
+.qr-box { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.qr-box img { width: 168px; height: 168px; image-rendering: pixelated; }
+@media print {
+  body * { visibility: hidden; }
+  .qr-print, .qr-print * { visibility: visible; }
+  .qr-print { position: absolute; left: 0; top: 0; border: 0; box-shadow: none; }
+  .qr-print .btn { display: none; }
 }

@@ -4,6 +4,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.deps import LOGIN
 from app.enums import (
     AssetCategory, AssetStatus, BillingCycle, EmploymentStatus, SubscriptionCategory, SubscriptionStatus,
 )
@@ -13,7 +14,8 @@ from app.services.employees import list_departments
 router = APIRouter(tags=["Meta"])
 
 
-@router.get("/meta/options", summary="Allowed values for every dropdown, plus existing departments")
+@router.get("/meta/options", summary="Allowed values for every dropdown, plus existing departments",
+            dependencies=LOGIN)
 def options(db: Session = Depends(get_db)):
     return {
         "employment_statuses": [e.value for e in EmploymentStatus],

@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, qs } from '../api'
+import { useAuth } from '../auth'
 import { useFetch } from '../hooks/useFetch'
 import { useToast } from '../components/Toast'
-import { EmptyState, ErrorBanner, Field, Loading, Modal, PageHeader, StatusBadge, TableWrap } from '../components/ui'
+import { EmptyState, ErrorBanner, ExportButton, Field, Loading, Modal, PageHeader, StatusBadge, TableWrap } from '../components/ui'
 import { formatDate, formatINR } from '../format'
 import { validateEmployee } from '../validation'
 
 export default function Employees() {
   const toast = useToast()
+  const { isAdmin } = useAuth()
   const [filters, setFilters] = useState({ department: '', status: '', search: '' })
   const [editing, setEditing] = useState(null) // null | 'new' | employee object
   const [viewing, setViewing] = useState(null) // employee whose assets are shown
@@ -39,7 +41,10 @@ export default function Employees() {
   return (
     <>
       <PageHeader title="Employees" subtitle="People who can be assigned company IT assets"
-        actions={<button className="btn btn-primary" onClick={() => setEditing('new')}>+ Add employee</button>} />
+        actions={<>
+          <ExportButton path={'/employees/export' + qs(filters)} />
+          {isAdmin && <button className="btn btn-primary" onClick={() => setEditing('new')}>+ Add employee</button>}
+        </>} />
 
       <div className="filters card">
         <input type="search" placeholder="Search name, ID or email" value={filters.search}
@@ -80,7 +85,7 @@ export default function Employees() {
                         <button className="btn btn-link" onClick={() => setViewing(e)}>{e.assigned_asset_count}</button>
                       </td>
                       <td className="row-actions">
-                        <button className="btn btn-small" onClick={() => setEditing(e)}>Edit</button>
+                        {isAdmin && <button className="btn btn-small" onClick={() => setEditing(e)}>Edit</button>}
                       </td>
                     </tr>
                   ))}

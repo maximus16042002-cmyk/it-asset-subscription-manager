@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
+import { useAuth } from '../auth'
+import AssetQr from '../components/AssetQr'
 import AssetForm from '../components/AssetForm'
 import { useToast } from '../components/Toast'
 import {
@@ -12,6 +14,7 @@ import { useFetch } from '../hooks/useFetch'
 export default function AssetDetail() {
   const { id } = useParams()
   const toast = useToast()
+  const { isAdmin } = useAuth()
   const { data: asset, loading, error, reload, setData } = useFetch(`/assets/${id}`)
   const options = useFetch('/meta/options')
   const [editing, setEditing] = useState(false)
@@ -69,7 +72,7 @@ export default function AssetDetail() {
         back={{ to: '/assets', label: 'IT Assets' }}
         title={<>{asset.asset_name} <StatusBadge value={asset.asset_status} /></>}
         subtitle={<span className="mono">{asset.asset_code}</span>}
-        actions={!editing && <button className="btn" onClick={() => setEditing(true)}>Edit details</button>}
+        actions={!editing && isAdmin && <button className="btn" onClick={() => setEditing(true)}>Edit details</button>}
       />
 
       <div className="detail-grid">
@@ -103,7 +106,7 @@ export default function AssetDetail() {
                 <Info label="Last updated" value={formatDateTime(asset.updated_at)} />
               </dl>
               <h3 className="sub-title">Additional notes</h3>
-              <p className={asset.notes ? 'notes' : 'muted'}>{asset.notes || 'No notes yet. Use Edit details to add some.'}</p>
+              <p className={asset.notes ? 'notes' : 'muted'}>{asset.notes || (isAdmin ? 'No notes yet. Use Edit details to add some.' : 'No notes yet.')}</p>
             </>
           )}
         </section>
@@ -120,20 +123,20 @@ export default function AssetDetail() {
                     <span className="muted small">{asset.assigned_employee.employee_id} · {asset.assigned_employee.department}</span>
                   </span>
                 </p>
-                <button className="btn btn-block" onClick={() => setConfirmUnassign(true)} disabled={busy}>Unassign</button>
+                {isAdmin && <button className="btn btn-block" onClick={() => setConfirmUnassign(true)} disabled={busy}>Unassign</button>}
               </>
             ) : (
               <>
                 <p className="muted">Not assigned to anyone.</p>
-                <button className="btn btn-primary btn-block" onClick={() => setAssigning(true)} disabled={!canAssign || busy}>
+                {isAdmin && <button className="btn btn-primary btn-block" onClick={() => setAssigning(true)} disabled={!canAssign || busy}>
                   Assign to employee
-                </button>
-                {!canAssign && <p className="field-hint">Only Available assets can be assigned. This one is {asset.asset_status}.</p>}
+                </button>}
+                {isAdmin && !canAssign && <p className="field-hint">Only Available assets can be assigned. This one is {asset.asset_status}.</p>}
               </>
             )}
           </section>
 
-          <section className="card card-pad">
+          {isAdmin && <section className="card card-pad">
             <h2 className="section-title">Change status</h2>
             {isAssigned ? (
               <p className="muted small">Unassign the asset first to send it for maintenance or retire it.</p>
@@ -145,7 +148,8 @@ export default function AssetDetail() {
                 ))}
               </div>
             )}
-          </section>
+          </section>}
+          <AssetQr asset={asset} />
         </aside>
       </div>
 

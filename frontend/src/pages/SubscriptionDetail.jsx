@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api } from '../api'
+import { useAuth } from '../auth'
 import SubscriptionForm from '../components/SubscriptionForm'
 import { useToast } from '../components/Toast'
 import {
@@ -12,6 +13,7 @@ import { useFetch } from '../hooks/useFetch'
 export default function SubscriptionDetail() {
   const { id } = useParams()
   const toast = useToast()
+  const { isAdmin } = useAuth()
   const { data: sub, loading, error, reload, setData } = useFetch(`/subscriptions/${id}`)
   const options = useFetch('/meta/options')
   const [editing, setEditing] = useState(false)
@@ -80,7 +82,7 @@ export default function SubscriptionDetail() {
         back={{ to: '/subscriptions', label: 'Subscriptions' }}
         title={<>{sub.subscription_name} <StatusBadge value={sub.subscription_status} /></>}
         subtitle={`${sub.service_provider} · ${sub.subscription_category}`}
-        actions={!editing && (
+        actions={!editing && isAdmin && (
           <>
             <button className="btn" onClick={() => setEditing(true)}>Edit details</button>
             <button className="btn btn-primary" onClick={() => setConfirmRenew(true)} disabled={!isActive || busy}
@@ -139,7 +141,7 @@ export default function SubscriptionDetail() {
                 <UtilizationBar pct={sub.license_utilization_pct} low={sub.low_utilization} />
                 <p className="muted small">{sub.used_licenses} used · {sub.unused_licenses} unused · {sub.total_licenses} purchased</p>
                 {sub.low_utilization && <p className="field-hint warn-text">Below 50% utilisation: consider reducing seats.</p>}
-                {usedDraft === null ? (
+                {!isAdmin ? null : usedDraft === null ? (
                   <button className="btn btn-small" onClick={() => setUsedDraft(String(sub.used_licenses))}>Update usage</button>
                 ) : (
                   <form className="inline-form" onSubmit={saveUsed}>
@@ -152,7 +154,7 @@ export default function SubscriptionDetail() {
                 )}
               </section>
 
-              <section className="card card-pad">
+              {isAdmin && <section className="card card-pad">
                 <h2 className="section-title">Quick actions</h2>
                 <label className="switch">
                   <input type="checkbox" checked={sub.auto_renewal} disabled={busy}
@@ -168,7 +170,7 @@ export default function SubscriptionDetail() {
                       onClick={() => patch({ subscription_status: s }, `Status changed to ${s}`)}>{s}</button>
                   ))}
                 </div>
-              </section>
+              </section>}
             </aside>
           </div>
         </>

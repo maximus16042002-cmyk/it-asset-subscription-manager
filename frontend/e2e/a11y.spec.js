@@ -63,4 +63,21 @@ test('Accessibility scan across all 8 mandatory pages (no serious or critical vi
   await page.goto(firstSubHref)
   await expect(page.getByRole('heading', { name: 'Details' })).toBeVisible()
   await checkAccessibility(page, 'Subscription Detail')
+
+  // Bonus pages
+  await page.goto('/budget')
+  await expect(page.getByRole('heading', { name: 'Cost-saving suggestions' })).toBeVisible()
+  await checkAccessibility(page, 'Budget & Savings')
+  await page.goto('/users')
+  await expect(page.getByRole('cell', { name: 'viewer', exact: true })).toBeVisible()
+  await checkAccessibility(page, 'Users')
+})
+
+test('Accessibility scan of the sign-in page', async ({ browser }) => {
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  const page = await context.newPage()
+  await page.goto('/login')
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await checkAccessibility(page, 'Sign in')
+  await context.close()
 })

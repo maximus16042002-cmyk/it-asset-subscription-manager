@@ -2,13 +2,16 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.deps import LOGIN
 from app.schemas.asset import AssetOut
 from app.schemas.common import ListResponse
+from app.schemas.budget import RecommendationsResponse
 from app.schemas.dashboard import AssetDistribution, DashboardSummary, ExpensesResponse
 from app.schemas.subscription import SubscriptionOut
 from app.services import dashboard as service
+from app.services.recommendations import recommendations as build_recommendations
 
-router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
+router = APIRouter(prefix="/dashboard", tags=["Dashboard"], dependencies=LOGIN)
 
 
 @router.get("/summary", response_model=DashboardSummary, summary="The 12 summary cards (plus a few extras)")
@@ -47,3 +50,9 @@ def asset_distribution(db: Session = Depends(get_db)):
 def license_utilization(db: Session = Depends(get_db)):
     items = service.license_utilization(db)
     return {"items": items, "count": len(items)}
+
+
+@router.get("/recommendations", response_model=RecommendationsResponse,
+            summary="Cost-saving suggestions for Active subscriptions, most important first")
+def recommendations(db: Session = Depends(get_db)):
+    return build_recommendations(db)

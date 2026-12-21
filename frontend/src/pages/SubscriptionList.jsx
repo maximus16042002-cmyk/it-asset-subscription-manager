@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { qs } from '../api'
 import { useFetch } from '../hooks/useFetch'
-import { EmptyState, ErrorBanner, Loading, PageHeader, StatusBadge, TableWrap, UtilizationBar } from '../components/ui'
+import { EmptyState, ErrorBanner, ExportButton, Loading, PageHeader, StatusBadge, TableWrap, UtilizationBar } from '../components/ui'
+import { useAuth } from '../auth'
 import { daysLabel, formatDate, formatINR } from '../format'
 
 const SORTS = [
@@ -14,6 +15,7 @@ const SORTS = [
 
 export default function SubscriptionList() {
   const navigate = useNavigate()
+  const { isAdmin } = useAuth()
   const [params, setParams] = useSearchParams()
   const get = (k, d = '') => params.get(k) || d
   const [search, setSearch] = useState(get('search'))
@@ -39,11 +41,12 @@ export default function SubscriptionList() {
   }
 
   const [sort_by, order] = get('sort', 'next_renewal_date:asc').split(':')
-  const list = useFetch('/subscriptions' + qs({
+  const query = qs({
     status: get('status'), billing_cycle: get('billing_cycle'), category: get('category'),
     low_utilization: get('low_utilization'), renewing_within_days: get('renewing_within_days'),
     search: get('search'), sort_by, order,
-  }))
+  })
+  const list = useFetch('/subscriptions' + query)
   const options = useFetch('/meta/options')
   const items = list.data?.items || []
   const anyFilter = ['status', 'billing_cycle', 'category', 'low_utilization', 'renewing_within_days', 'search']
@@ -53,7 +56,10 @@ export default function SubscriptionList() {
   return (
     <>
       <PageHeader title="Subscriptions" subtitle="Recurring software, cloud and service costs"
-        actions={<Link className="btn btn-primary" to="/subscriptions/new">+ Add subscription</Link>} />
+        actions={<>
+          <ExportButton path={'/subscriptions/export' + query} />
+          {isAdmin && <Link className="btn btn-primary" to="/subscriptions/new">+ Add subscription</Link>}
+        </>} />
 
       <div className="filters card">
         <input type="search" placeholder="Search name or provider" value={search}
@@ -90,7 +96,7 @@ export default function SubscriptionList() {
       {list.loading && !list.data ? <Loading /> : !list.error && (
         items.length === 0 ? (
           <EmptyState title={anyFilter ? 'No subscriptions match these filters' : 'No subscriptions yet'}
-            action={!anyFilter && <Link className="btn btn-primary" to="/subscriptions/new">Add the first subscription</Link>} />
+            action={!anyFilter && isAdmin && <Link className="btn btn-primary" to="/subscriptions/new">Add the first subscription</Link>} />
         ) : (
           <div className={`card ${list.loading ? 'is-refreshing' : ''}`}>
             <TableWrap>

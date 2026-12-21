@@ -12,6 +12,8 @@ Every error response looks like:
 
 Status codes used:
     400 BAD_REQUEST        malformed request that is not a field problem
+    401 UNAUTHORIZED       not signed in, or the login token is invalid/expired
+    403 FORBIDDEN          signed in, but the role is not allowed to do this
     404 NOT_FOUND          id does not exist
     409 CONFLICT           duplicate value, or action not allowed in the current state
                            (e.g. assigning a retired asset)
@@ -27,12 +29,14 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 class AppError(Exception):
     """Raised by the service layer; turned into a JSON error response."""
 
-    def __init__(self, status_code: int, code: str, message: str, details: list[dict] | None = None):
+    def __init__(self, status_code: int, code: str, message: str, details: list[dict] | None = None,
+                 headers: dict[str, str] | None = None):
         super().__init__(message)
         self.status_code = status_code
         self.code = code
         self.message = message
         self.details = details or []
+        self.headers = headers
 
 
 # Largest value a PostgreSQL INTEGER / SERIAL column can hold.
@@ -55,6 +59,14 @@ def reject_nulls(changes: dict, nullable: tuple[str, ...] = ("notes",)) -> None:
     bad = [{"field": f, "message": "cannot be empty"} for f, v in changes.items() if v is None and f not in nullable]
     if bad:
         raise validation_error(bad)
+
+
+def unauthorized(message: str = "Please sign in") -> AppError:
+    return AppError(status.HTTP_401_UNAUTHORIZED, "UNAUTHORIZED", message, headers={"WWW-Authenticate": "Bearer"})
+
+
+def forbidden(message: str = "Your role is not allowed to do this") -> AppError:
+    return AppError(status.HTTP_403_FORBIDDEN, "FORBIDDEN", message)
 
 
 def conflict(message: str, field: str | None = None) -> AppError:
@@ -97,7 +109,8 @@ def _friendly_pydantic_message(err: dict) -> str:
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def handle_app_error(_: Request, exc: AppError):
-        return JSONResponse(status_code=exc.status_code, content=_body(exc.code, exc.message, exc.details))
+        return JSONResponse(status_code=exc.status_code, content=_body(exc.code, exc.message, exc.details),
+                            headers=exc.headers)
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(_: Request, exc: RequestValidationError):

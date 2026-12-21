@@ -24,6 +24,8 @@ if not TEST_DB_URL:
 
 # The app reads DATABASE_URL when it is imported, so point it at the test DB first.
 os.environ["DATABASE_URL"] = TEST_DB_URL
+# Tokens in tests are signed with a throwaway key unless one is already set.
+os.environ.setdefault("JWT_SECRET", "test-only-signing-key-0123456789-abcdefghijklmnop")
 
 # psycopg wants a plain postgresql:// URL (without SQLAlchemy's +psycopg part).
 PLAIN_URL = TEST_DB_URL.replace("postgresql+psycopg://", "postgresql://")
@@ -55,13 +57,41 @@ def seeded_db(request):
     yield
 
 
-@pytest.fixture
-def client():
+# Seeded users (db/seed.sql restarts ids, so these are fixed).
+ADMIN_ID, VIEWER_ID = 1, 2
+
+
+def _client(user_id: int | None, role: str | None):
     from fastapi.testclient import TestClient
 
     from app.main import app
+    from app.security import create_access_token
 
-    with TestClient(app) as c:
+    c = TestClient(app)
+    if user_id is not None:
+        token, _ = create_access_token(user_id, role)
+        c.headers["Authorization"] = f"Bearer {token}"
+    return c
+
+
+@pytest.fixture
+def client():
+    """Signed in as the seeded Admin (full access). Most API tests use this."""
+    with _client(ADMIN_ID, "Admin") as c:
+        yield c
+
+
+@pytest.fixture
+def viewer_client():
+    """Signed in as the seeded Viewer (read only)."""
+    with _client(VIEWER_ID, "Viewer") as c:
+        yield c
+
+
+@pytest.fixture
+def anon_client():
+    """Not signed in."""
+    with _client(None, None) as c:
         yield c
 
 

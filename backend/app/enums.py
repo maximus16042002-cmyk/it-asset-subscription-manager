@@ -55,3 +55,8 @@ class SubscriptionStatus(str, Enum):
 class SortOrder(str, Enum):
     ASC = "asc"
     DESC = "desc"
+
+
+class UserRole(str, Enum):
+    ADMIN = "Admin"    # can create and change everything
+    VIEWER = "Viewer"  # can only read

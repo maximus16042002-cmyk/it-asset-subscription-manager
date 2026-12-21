@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { qs } from '../api'
+import { useAuth } from '../auth'
 import { useFetch } from '../hooks/useFetch'
-import { EmptyState, ErrorBanner, Loading, PageHeader, StatusBadge, TableWrap } from '../components/ui'
+import { EmptyState, ErrorBanner, ExportButton, Loading, PageHeader, StatusBadge, TableWrap } from '../components/ui'
 import { formatDate, formatINR } from '../format'
 
 const SORTS = [
@@ -16,6 +17,7 @@ const SORTS = [
 
 export default function AssetList() {
   const navigate = useNavigate()
+  const { isAdmin } = useAuth()
   // Filters live in the URL (?status=Available...) so links from the dashboard
   // and the browser back button keep them.
   const [params, setParams] = useSearchParams()
@@ -49,10 +51,11 @@ export default function AssetList() {
   }
 
   const [sort_by, order] = filters.sort.split(':')
-  const list = useFetch('/assets' + qs({
+  const query = qs({
     category: filters.category, status: filters.status, assigned_employee_id: filters.assigned_employee_id,
     search: params.get('search') || '', sort_by, order,
-  }))
+  })
+  const list = useFetch('/assets' + query)
   const options = useFetch('/meta/options')
   const employees = useFetch('/employees')
 
@@ -63,7 +66,10 @@ export default function AssetList() {
   return (
     <>
       <PageHeader title="IT Assets" subtitle="Company-owned hardware and who has it"
-        actions={<Link className="btn btn-primary" to="/assets/new">+ Register asset</Link>} />
+        actions={<>
+          <ExportButton path={'/assets/export' + query} />
+          {isAdmin && <Link className="btn btn-primary" to="/assets/new">+ Register asset</Link>}
+        </>} />
 
       <div className="filters card">
         <input type="search" placeholder="Search name, asset ID or serial number" value={search}
@@ -92,7 +98,7 @@ export default function AssetList() {
         items.length === 0 ? (
           <EmptyState title={anyFilter ? 'No assets match these filters' : 'No assets registered yet'}
             hint={anyFilter ? 'Try a different search or clear the filters.' : undefined}
-            action={!anyFilter && <Link className="btn btn-primary" to="/assets/new">Register the first asset</Link>} />
+            action={!anyFilter && isAdmin && <Link className="btn btn-primary" to="/assets/new">Register the first asset</Link>} />
         ) : (
           <div className={`card ${list.loading ? 'is-refreshing' : ''}`}>
             <TableWrap>

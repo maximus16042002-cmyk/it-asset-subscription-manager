@@ -1,7 +1,8 @@
 # One-command setup:  docker compose up --build
 #   Frontend  http://localhost:8080
 #   API       http://localhost:8000   (Swagger UI at /docs)
-# Needs POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB in .env (see .env.example).
+# Needs POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB / JWT_SECRET in .env (see .env.example).
+# Demo logins: admin / Admin@2026 (full access), viewer / Viewer@2026 (read only).
 services:
   db:
     image: postgres:16-alpine
@@ -25,6 +26,7 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       CORS_ORIGINS: http://localhost:8080,http://127.0.0.1:8080
       APP_TIMEZONE: Asia/Kolkata
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
     ports:
       - "8000:8000"
     depends_on:
