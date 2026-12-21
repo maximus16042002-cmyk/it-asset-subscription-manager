@@ -10,6 +10,8 @@ Built for the PayAssured Full Stack Internship assignment (brief saved in [ASSIG
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, Pydantic 2
 - **Database:** PostgreSQL 16
 
+**Live demo:** https://itam-web.onrender.com (API docs: https://itam-api-pgji.onrender.com/docs). It runs on Render's free plan, so the first request after a quiet spell can take about a minute while the server wakes up.
+
 **Demo logins** (from the sample data): `admin` / `Admin@2026` can do everything; `viewer` / `Viewer@2026` can only look. Change them on the Users page before storing real data.
 
 ![Dashboard](screenshots/01-dashboard.png)
@@ -521,4 +523,4 @@ Integrity rules are enforced in the database as well as in the API, so bad data 
 - **Schema changes are plain SQL**, not versioned migrations (e.g. Alembic). Re-running `schema.sql` wipes the data.
 - **Single currency (INR).**
 - The backend API and business logic are covered by 136 `pytest` tests, and the frontend is covered by 16 Playwright E2E and `axe-core` accessibility tests; isolated React component unit tests were not added.
-- Not deployed to a public URL.
+- **The live demo is a free-tier deployment** (`render.yaml`): the server sleeps when idle, and Render's free PostgreSQL database is deleted 30 days after it was created. Anyone can sign in with the demo accounts and change the sample data.
