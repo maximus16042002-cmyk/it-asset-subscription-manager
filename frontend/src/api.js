@@ -1,6 +1,8 @@
 // Every call to the backend goes through this file.
 // The base URL comes from VITE_API_URL (see .env.example).
-const BASE_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
+// A bare host name (e.g. itam-api.onrender.com) is treated as https://.
+const RAW_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
+const BASE_URL = RAW_URL.includes('://') ? RAW_URL : `https://${RAW_URL}`
 
 // Thrown for any non-2xx response. `fieldErrors` maps field name -> message,
 // so forms can show the server's message next to the right input.
